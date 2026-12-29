@@ -1,4 +1,4 @@
-# Stop fixing config files by hand
+# Automation tools for project configuration files
 
 Drop a file in, get the answer back. Tools I built for construction project configuration, with [Claude Code](https://claude.com/claude-code). **Try them in your browser with made-up data, nothing to install.**
 
