@@ -1,6 +1,21 @@
-# Buildots Automation Tools
+# Stop fixing config files by hand
 
-Tools I built to replace repetitive, error-prone manual work in construction project configuration. Built with [Claude Code](https://claude.com/claude-code).
+Drop a file in, get the answer back. Tools I built for construction project configuration, with [Claude Code](https://claude.com/claude-code). **Try them in your browser with made-up data, nothing to install.**
+
+### Activity Order Fixer
+Shuffled activity list in, correctly ordered file out. **[▶ Run the demo](https://tamirleven.github.io/tools/activity-order-fixer.html?demo)**
+
+[![Activity Order Fixer](docs/activity-order-fixer.png)](https://tamirleven.github.io/tools/activity-order-fixer.html?demo)
+
+### F62 Project Checker
+Catches badly formed names and suggests the fix. **[▶ Run the demo](https://tamirleven.github.io/tools/f62-project-checker.html?demo)**
+
+[![F62 Project Checker](docs/f62-project-checker.png)](https://tamirleven.github.io/tools/f62-project-checker.html?demo)
+
+### MCS Link Namer
+Names new model links straight from the report. **[▶ Run the demo](https://tamirleven.github.io/tools/mcs-link-namer.html?demo)**
+
+[![MCS Link Namer](docs/mcs-link-namer.png)](https://tamirleven.github.io/tools/mcs-link-namer.html?demo)
 
 ## Tools
 
