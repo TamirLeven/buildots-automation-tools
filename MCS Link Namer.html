@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MCS Link Namer</title>
+<style>
+  :root{
+    --bg:#f4f5f8; --card:#fff; --ink:#1b2130; --muted:#667085; --line:#e2e5ec;
+    --ok:#12703f; --ok-bg:#e5f4ec; --warn:#8a5a00; --warn-bg:#fff3d1;
+    --bad:#b42318; --bad-bg:#fde8e6; --accent:#2747d6; --accent-bg:#eef2ff;
+  }
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",Arial,sans-serif}
+  .wrap{max-width:1040px;margin:0 auto;padding:26px 20px 120px}
+  header{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  h1{font-size:25px;margin:0}
+  h2{font-size:17px;margin:0 0 4px}
+  .sub{color:var(--muted);margin:2px 0 18px}
+  .spacer{flex:1}
+  button{font:inherit;border:1px solid var(--line);background:#fff;color:var(--ink);padding:7px 14px;border-radius:8px;cursor:pointer}
+  button:hover{background:#f0f2f7}
+  button:focus-visible,.drop:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600;font-size:16px;padding:11px 24px}
+  button.primary:hover{background:#1f3bb5}
+  button.primary:disabled{background:#b9c1d6;border-color:#b9c1d6;cursor:default}
+  .drop{border:2px dashed #b9c1d6;border-radius:14px;padding:30px 16px;text-align:center;background:#fff;cursor:pointer;transition:.15s}
+  .drop.over{border-color:var(--accent);background:var(--accent-bg)}
+  .drop b{display:block;font-size:18px;margin-bottom:4px}
+  .drop span{color:var(--muted);font-size:14px}
+  .drop.small{padding:14px}
+  .drop.small b{font-size:15px;margin:0}
+  .steps{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+  .step{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-width:0}
+  .step i{flex:0 0 30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#eceff4;font-style:normal;font-weight:700}
+  .step.done{border-color:#a9d8bd}
+  .step.done i{background:var(--ok);color:#fff}
+  .step div{min-width:0}
+  .step small{display:block;color:var(--muted);overflow-wrap:anywhere}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-top:16px}
+  .hint{color:var(--muted);font-size:13px}
+  .note{padding:11px 14px;border-radius:10px;margin-top:12px;background:var(--warn-bg);color:var(--warn);overflow-wrap:anywhere}
+  .note.bad{background:var(--bad-bg);color:var(--bad)}
+  .card.alert{border:2px solid var(--warn);background:var(--warn-bg)}
+  .verdict{padding:16px 18px;border-radius:12px;font-size:19px;font-weight:700;margin-top:18px}
+  .verdict small{display:block;font-weight:400;font-size:14px;margin-top:2px}
+  .verdict.good{background:var(--ok-bg);color:var(--ok)}
+  .verdict.warn{background:var(--warn-bg);color:var(--warn)}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;text-align:start}
+  .stat strong{display:block;font-size:30px;line-height:1.2}
+  .stat b{display:block;font-size:15px}
+  .stat span{display:block;color:var(--muted);font-size:13px}
+  .stat.green strong{color:var(--ok)} .stat.amber strong{color:var(--warn)} .stat.red strong{color:var(--bad)}
+  .cus{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .cu{font-size:13px;padding:6px 12px;border-radius:20px;border:1px solid var(--line);background:#fff}
+  .cu.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .cu.on:hover{background:var(--accent)}
+  .ltr{direction:ltr;unicode-bidi:isolate;font-family:Consolas,"Courier New",monospace;font-size:13.5px;overflow-wrap:anywhere}
+  .tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
+  input[type=search]{font:inherit;flex:1;min-width:200px;border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+  .scroll{max-height:460px;overflow:auto;border:1px solid var(--line);border-radius:8px;margin-top:12px}
+  table{width:100%;border-collapse:collapse}
+  th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:start;vertical-align:top}
+  th{position:sticky;top:0;background:#f8f9fc;font-size:13px;color:var(--muted)}
+  td.ltr,th.l{text-align:left}
+  .choice{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-top:10px}
+  .choice label{display:flex;gap:9px;align-items:baseline;padding:4px 0;cursor:pointer;flex-wrap:wrap}
+  .bar{position:fixed;inset-inline:0;bottom:0;background:#fff;border-top:1px solid var(--line);box-shadow:0 -4px 16px rgba(20,30,60,.07)}
+  .bar div{max-width:1040px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .mode{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:14px}
+  .mode .cu{font-size:14px}
+  .badge{display:inline-block;font:600 12px "Segoe UI",Arial,sans-serif;background:var(--ok-bg);color:var(--ok);border-radius:10px;padding:1px 8px;margin-inline-start:8px}
+  select{font:inherit;border:1px solid var(--line);border-radius:8px;padding:5px 8px;direction:ltr;max-width:100%}
+  @media (max-width:640px){.steps,.stats{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>MCS Link Namer</h1>
+    <span class="spacer"></span>
+    <button id="reset" hidden>התחלה מחדש</button>
+  </header>
+  <p class="sub">מטפל בלינקים חדשים בלי שם אחרי עדכון מודל, לפי ה-Link Name שבדוחות ה-MCS: נותן להם שם, או משייך אותם לקבוצה. הקבצים נשארים במחשב שלך.</p>
+
+  <div class="drop" id="drop" tabindex="0" role="button">
+    <b>גרור לכאן את קובץ הקלאסיפיקציה (JSON או ZIP) ואת כל דוחות ה-MCS</b>
+    <span>או לחץ לבחירת קבצים. אפשר הכול יחד או בכמה פעמים, ואפשר לגרור תיקייה שלמה.</span>
+  </div>
+  <input type="file" id="pick" multiple accept=".json,.zip,.html,.htm" hidden>
+
+  <div class="steps">
+    <div class="step" id="s1"><i>1</i><div><b>קלאסיפיקציה (JSON / ZIP)</b><small id="s1t">עוד לא נטען</small></div></div>
+    <div class="step" id="s2"><i>2</i><div><b>דוחות MCS (HTML)</b><small id="s2t">עוד לא נטענו</small></div></div>
+  </div>
+  <div id="loading" class="note" hidden></div>
+  <div id="notes"></div>
+  <div id="cuList" class="cus"></div>
+  <div class="mode" id="modeRow" hidden>
+    <b>סוג הפרויקט:</b>
+    <button class="cu" data-mode="names">שם לכל לינק</button>
+    <button class="cu" data-mode="groups">שיוך לקבוצות (UPN-System-Trade)</button>
+    <span class="hint" id="modeHint"></span>
+  </div>
+
+  <div id="results" hidden>
+    <div id="verdict" class="verdict"></div>
+    <div class="stats">
+      <div class="stat green"><strong id="nNamed">0</strong><b id="nNamedLabel"></b><span id="nNamedText"></span></div>
+      <div class="stat" id="statManual"><strong id="nManual">0</strong><b>נשארו לטיפול ידני</b><span id="nManualText"></span></div>
+      <div class="stat" id="statOld"><strong id="nOld">0</strong><b>אזהרות על שיוכים קיימים</b><span id="nOldText"></span></div>
+    </div>
+
+    <section class="card" id="manualCard" hidden>
+      <h2 id="manualTitle"></h2>
+      <div class="hint">את אלה צריך לשייך ידנית במערכת. הם נשארים בקובץ ללא שינוי.</div>
+      <div class="scroll" style="max-height:240px"><table><thead><tr><th class="l">Document ID</th><th class="l">Link Name</th><th>למה</th><th>לינקים דומים נמצאים ב</th></tr></thead><tbody id="manual"></tbody></table></div>
+      <div class="tools"><button id="copyManual">העתקת הרשימה</button></div>
+    </section>
+
+    <section class="card alert" id="adviceCard" hidden>
+      <h2 id="adviceTitle"></h2>
+      <div class="hint">לינקים שכבר היה להם שיוך לפני העדכון. הם לא משתנים אוטומטית. סמן רק את מה שאתה רוצה לתקן.</div>
+      <p style="margin:8px 0;font-weight:700;color:var(--warn)">⚠ שים לב: שינוי בלינקים ישנים (לא חדשים בעדכון) עלול לפגוע בקונפיגורציה הקיימת במערכת. לפני שמבצעים את השינוי, בדוק שהוא לא גורם נזק.</p>
+      <div id="advice"></div>
+    </section>
+
+    <section class="card" id="decideCard" hidden>
+      <h2>דורש את ההחלטה שלך</h2>
+      <div class="hint">שום דבר כאן לא משתנה בלי שתבחר.</div>
+      <div id="decide"></div>
+    </section>
+
+    <section class="card" id="allCard" hidden>
+      <h2 id="allTitle"></h2>
+      <div class="hint">כל לינק ששונה בעקבות הסוכן וכל לינק חדש (➕) ב-MCS, כל אחד פעם אחת. ״לא קיים ב-JSON״ = לא היה בקלאסיפיקציה מלכתחילה, ולכן אין מה לשנות.</div>
+      <div class="tools">
+        <input type="search" id="search" placeholder="חיפוש לפי שם, קבוצה או Document ID">
+        <button id="copyAll">העתקת הטבלה</button>
+      </div>
+      <div class="cus" id="allFilter"></div>
+      <div class="cus" id="filter"></div>
+      <div class="scroll"><table><thead><tr><th class="l">Document ID</th><th class="l">Link Name</th><th>מה קרה</th><th class="l">קבוצה / שם עכשיו</th><th>לינקים בקבוצה</th><th>CU</th></tr></thead><tbody id="allRows"></tbody></table></div>
+    </section>
+  </div>
+</div>
+
+<div class="bar" id="bar" hidden><div>
+  <button class="primary" id="download">הורדת ZIP להעלאה</button>
+  <span id="barText" class="hint"></span>
+</div></div>
+
+<script>
+"use strict";
+/* Same rules as .claude/scripts/name_links_from_mcs.py - change both together. */
+const ADDED = "\u2795", DELETED = "\u2796";
+const $ = id => document.getElementById(id);
+let state;
+function fresh(){ state = {cls:null, clsName:"", reports:[], ignored:[], errors:[], choices:new Map(), merges:new Set(), result:null, cuFilter:"", tableFilter:"", mode:"", detected:""}; }
+fresh();
+
+function el(tag, props, ...kids){
+  const node = Object.assign(document.createElement(tag), props || {});
+  node.append(...kids);
+  return node;
+}
+
+/* ---------- engine ---------- */
+/* Ids listed under a [Parent Link] row: parent id + suffix, a short running number,
+   or (some 16-digit DWG parents, unstructured names only) a sibling number. */
+/* a short parent id ("2", "3") is a prefix of most long ids, so only short ids can be its children */
+const isChild = (id, name, parent) => id.length < 8 || (parent.length >= 8 && id.startsWith(parent)) ||
+  (!linkKey(name) && parent.length >= 16 && id.length === parent.length && id.slice(0,8) === parent.slice(0,8));
+
+function parseReport(text, file){
+  const doc = new DOMParser().parseFromString(text, "text/html");
+  const info = {file, cu:"", project:"", modelDate:"", reportDate:"", links:[], added:0};
+  const labels = {"Project Name:":"project", "Construction Unit:":"cu", "Model Export Date:":"modelDate", "Report Export Date:":"reportDate"};
+  let found = false;
+  for (const table of doc.querySelectorAll("table")){
+    let header = null, parent = null;   // parent: the [Parent Link] row the current rows belong to
+    for (const tr of table.rows){
+      const row = Array.from(tr.cells, c => c.textContent.trim());
+      row.slice(0,-1).forEach((cell,i) => { if (labels[cell] && !info[labels[cell]]) info[labels[cell]] = row[i+1]; });
+      if (["Status","Document ID:","Link Name:"].every(n => row.includes(n))){
+        header = {status:row.indexOf("Status"), id:row.indexOf("Document ID:"), name:row.indexOf("Link Name:")};
+        found = true;
+        continue;
+      }
+      if (!header || row.length <= Math.max(header.status, header.id, header.name)) continue;
+      const m = row[header.id].match(/^([\s\S]*?)\s*(?:\([^()]*\))?\s*(?:\[[^\]]*\])?$/);
+      const id = m ? m[1].trim() : "";
+      const name = row[header.name], status = row[header.status];
+      let inherited = null;
+      if (row[header.id].includes("[Parent Link]")) parent = {id, name};
+      else if (parent && isChild(id, name, parent.id)) inherited = parent.name;
+      else parent = null;
+      if (id && name && !status.includes(DELETED)){
+        const added = status.includes(ADDED);
+        info.links.push([id, name, added, inherited]);
+        if (added) info.added++;
+      }
+    }
+  }
+  return found ? info : null;
+}
+
+const dateKey = t => t.split("-").reverse().join("");
+
+/* An MCS folder keeps every past export; only the newest one of each CU counts. */
+function latestPerCu(reports){
+  const best = new Map();
+  for (const r of reports){
+    const key = r.project + "|" + (r.cu || r.file);
+    const rank = dateKey(r.modelDate) + "|" + dateKey(r.reportDate);
+    if (!best.has(key) || rank > best.get(key).rank) best.set(key, {rank, r});
+  }
+  const used = Array.from(best.values(), v => v.r).sort((a,b) => a.cu.localeCompare(b.cu, undefined, {numeric:true}));
+  return {used, older: reports.filter(r => !used.includes(r))};
+}
+
+/* the system also leaves new links in one entry whose "name" is the comma list of their IDs */
+const isUnnamed = e => { const n = (e.group_name || "").trim(); return !n || (e.match || []).includes(n) || /^\d+(\s*,\s*\d+)+$/.test(n); };
+
+function analyse(cls, reports){
+  const links = new Map();   // id -> Map(name -> {cus, added})
+  for (const r of reports) for (const [id, name, added] of r.links){
+    if (!links.has(id)) links.set(id, new Map());
+    const names = links.get(id);
+    if (!names.has(name)) names.set(name, {cus:new Set(), added:false});
+    const slot = names.get(name);
+    slot.cus.add(r.cu);
+    slot.added = slot.added || added;
+  }
+  const out = {named:[], conflicts:[], differences:[], missing:[]};
+  cls.group_definitions.property_values.forEach((entry, index) => {
+    const merged = new Map();
+    for (const id of entry.match || []) for (const [name, slot] of links.get(id) || []){
+      if (!merged.has(name)) merged.set(name, {name, cus:[], added:false});
+      const o = merged.get(name);
+      slot.cus.forEach(c => { if (!o.cus.includes(c)) o.cus.push(c); });
+      o.added = o.added || slot.added;
+    }
+    const options = [...merged.values()];
+    const item = {index, id:(entry.match || []).join(", "), current:entry.group_name || ""};
+    if (isUnnamed(entry)){
+      if (!options.length) out.missing.push(item);
+      else if (options.length === 1) out.named.push({...item, ...options[0]});
+      else out.conflicts.push({...item, options});
+    } else {
+      const added = options.filter(o => o.added);
+      if (added.length && !options.some(o => o.name === item.current)) out.differences.push({...item, options:added});
+    }
+  });
+  return out;
+}
+
+/* ---------- group mode: entries are "UPN - 132-MX-PTS" groups holding many links ---------- */
+const GROUP_NAME = /^(.*?)(\d{3})-([A-Z0-9]{2})-([A-Z0-9]{3})\s*$/;
+/* PROJ1-3FK-132-MX-C0Z00-PTS-CM.nwc -> UPN number 132, system MX, trade PTS */
+const LINK_KEY = /(?<![A-Z0-9])(\d{3})-([A-Z0-9]{2})-[A-Z0-9]{5}-([A-Z0-9]{3})(?![A-Z0-9])/;
+/* models without that pattern follow their siblings: 1249_SM1_..., IFF-PROJ1-MLB-... */
+const FAMILY = /^(\d+_[A-Za-z0-9]+_|IFF-[A-Za-z0-9]+-[A-Za-z]+-)/;
+const keyOf = (number, system, trade) => `${number}-${system.replaceAll("0","O")}-${trade}`;  // files say A0/I0, groups AO/IO
+const groupKey = name => { const m = (name || "").match(GROUP_NAME); return m ? keyOf(m[2], m[3], m[4]) : null; };
+const clean = name => name.replace(/[\u200b-\u200f\u202a-\u202e\ufeff]/g, "").trim();
+const linkKey = name => { const m = clean(name).toUpperCase().match(LINK_KEY); return m ? keyOf(m[1], m[2], m[3]) : null; };
+const familyOf = name => { const m = clean(name).match(FAMILY); return m ? m[1] : null; };
+
+function detectMode(cls){
+  const named = cls.group_definitions.property_values.filter(e => !isUnnamed(e));
+  const grouped = named.filter(e => groupKey(e.group_name)).length;
+  return named.length && grouped * 2 > named.length ? "groups" : "names";
+}
+
+function analyseGroups(cls, reports){
+  const values = cls.group_definitions.property_values;
+  const links = new Map();   // id -> Map(name -> Set of cus)
+  const parents = new Map();   // "id\nname" -> parent link name
+  for (const r of reports) for (const [id, name, , parent] of r.links){
+    if (parent) parents.set(`${id}\n${name}`, parent);
+    if (!links.has(id)) links.set(id, new Map());
+    if (!links.get(id).has(name)) links.get(id).set(name, new Set());
+    links.get(id).get(name).add(r.cu);
+  }
+  const namesOf = id => [...(links.get(id) || new Map()).keys()];
+  /* a child model goes where its parent link goes; its own name counts only without a structured parent */
+  const parentOf = (id, name) => parents.get(`${id}\n${name}`) || "";
+  const keyFor = (id, name) => linkKey(parentOf(id, name)) || linkKey(name);
+
+  const byKey = new Map(), byName = new Map(), families = new Map(), prefixes = [];
+  values.forEach((entry, index) => {
+    if (isUnnamed(entry)) return;
+    const name = entry.group_name;
+    if (!byName.has(name)) byName.set(name, []);
+    byName.get(name).push(index);
+    const key = groupKey(name);
+    if (key){
+      prefixes.push(name.match(GROUP_NAME)[1]);
+      if (!byKey.has(key) || entry.match.length > values[byKey.get(key)].match.length) byKey.set(key, index);
+    }
+    for (const id of entry.match) for (const link of namesOf(id)){
+      const f = familyOf(link);
+      if (!f) continue;
+      if (!families.has(f)) families.set(f, new Set());
+      families.get(f).add(name);
+    }
+  });
+  let prefix = "UPN - ", best = 0;
+  const counts = new Map();
+  prefixes.forEach(x => counts.set(x, (counts.get(x) || 0) + 1));
+  for (const [x, n] of counts) if (n > best){ prefix = x; best = n; }
+  const groupFor = key => byKey.has(key) ? values[byKey.get(key)].group_name : prefix + key;
+
+  const out = {prefix, moves:[], decisions:[], missing:[], recommendations:[],
+    duplicates:[...byName].filter(([, i]) => i.length > 1).map(([group, i]) => ({group, entries:i.length, links:i.reduce((n,k) => n + values[k].match.length, 0)})),
+    groups:[...byName.keys()].sort()};
+  values.forEach((entry, index) => {
+    if (isUnnamed(entry)){
+      for (const id of entry.match){
+        const names = namesOf(id);
+        if (!names.length){ out.missing.push({index, id}); continue; }
+        const keys = [...new Set(names.map(n => keyFor(id, n)))];
+        const item = {index, id, name:names.join(" / "), cus:[...new Set(names.flatMap(n => [...links.get(id).get(n)]))].sort()};
+        /* shown only where the parent changed the answer */
+        const via = [...new Set(names.filter(n => parentOf(id, n) && keyFor(id, n) !== linkKey(n)).map(n => parentOf(id, n)))].sort();
+        if (via.length) item.parent = via.join(" / ");
+        if (keys.length === 1 && keys[0]) out.moves.push({...item, group:groupFor(keys[0]), new:!byKey.has(keys[0])});
+        else {
+          const options = new Set(keys.filter(Boolean).map(k => prefix + k));
+          names.forEach(n => (families.get(familyOf(n)) || []).forEach(g => options.add(g)));
+          out.decisions.push({...item, options:[...options].sort()});
+        }
+      }
+      return;
+    }
+    const current = groupKey(entry.group_name);
+    if (!current) return;
+    for (const id of entry.match){
+      const keys = [...new Set(namesOf(id).map(n => keyFor(id, n)))];
+      if (keys.length === 1 && keys[0] && keys[0] !== current)
+        out.recommendations.push({index, id, name:namesOf(id).join(" / "), group:entry.group_name, suggested:groupFor(keys[0]),
+          isNew:reports.some(r => r.links.some(l => l[0] === id && l[2]))});
+    }
+  });
+  return out;
+}
+
+/* placements: Map(doc id -> group name). merges: group names whose repeated entries become one. */
+function applyGroups(cls, placements, merges){
+  const values = cls.group_definitions.property_values;
+  const flagged = values.length > 0 && values.at(-1).append_undefined_results === true
+    && values.filter(e => e.append_undefined_results === true).length === 1;
+  const flagEntry = flagged ? values.at(-1) : null;
+  const targets = new Map();
+  for (const e of values) if (!isUnnamed(e)){
+    const best = targets.get(e.group_name);
+    if (!best || e.match.length > best.match.length) targets.set(e.group_name, e);
+  }
+  let nextIndex = values.reduce((n,e) => Math.max(n, e.group_index || 0), 0) + 1;
+  /* which entries to drop is decided only at the end: one emptied by a move can still receive a merge */
+  const originallyEmpty = new Set(values.filter(e => !e.match.length));
+  const moving = values.map(entry => [entry, entry.match.filter(i => placements.has(i))]).filter(([, going]) => going.length);
+  for (const [entry, going] of moving){
+    entry.match = entry.match.filter(i => !going.includes(i));
+    for (const id of going){
+      const name = placements.get(id);
+      if (!targets.has(name)){
+        const group = {...entry, match:[], group_name:name, group_index:nextIndex++, append_undefined_results:false};
+        values.splice(values.indexOf(entry), 0, group);  // takes the place of the unnamed entry it came from
+        targets.set(name, group);
+      }
+      targets.get(name).match.push(id);
+    }
+    if (entry.match.length && entry.group_name.includes(",") && isUnnamed(entry)) entry.group_name = entry.match.join(",");  // drop the links that left
+  }
+  for (const name of merges){
+    const target = targets.get(name);
+    for (const extra of values.filter(e => e.group_name === name && e !== target)){
+      target.match.push(...extra.match.filter(i => !target.match.includes(i)));
+      extra.match = [];
+    }
+  }
+  const kept = values.filter(e => e.match.length || originallyEmpty.has(e));
+  values.length = 0;
+  values.push(...kept);
+  if (flagged && values.length){
+    if (values.includes(flagEntry)) flagEntry.append_undefined_results = false;
+    values.at(-1).append_undefined_results = true;
+  }
+}
+
+/* doc id -> group, for everything that will actually move */
+const placements = () => new Map([...state.result.moves.map(m => [m.id, m.group]), ...state.choices]);
+
+function buildJson(){
+  const copy = structuredClone(state.cls);
+  if (state.mode === "groups"){
+    if (placements().size + state.merges.size) applyGroups(copy, placements(), state.merges);
+    return JSON.stringify(copy);
+  }
+  const values = copy.group_definitions.property_values;
+  for (const n of state.result.named) values[n.index].group_name = n.name;
+  for (const [index, name] of state.choices) values[index].group_name = name;
+  return JSON.stringify(copy);
+}
+
+/* ---------- zip ---------- */
+const CRC = Array.from({length:256}, (_,n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
+const crc32 = bytes => { let c = 0xFFFFFFFF; for (const b of bytes) c = CRC[(c ^ b) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+
+/* Returns the text of the classification file inside a zip (a configuration export), or null. */
+async function readZip(file){
+  const bytes = new Uint8Array(await file.arrayBuffer()), view = new DataView(bytes.buffer);
+  let end = bytes.length - 22;
+  while (end >= 0 && view.getUint32(end, true) !== 0x06054b50) end--;
+  if (end < 0) throw new Error("ZIP לא תקין");
+  let at = view.getUint32(end + 16, true);
+  for (let i = view.getUint16(end + 10, true); i > 0; i--){
+    const method = view.getUint16(at + 10, true), size = view.getUint32(at + 20, true);
+    const nameLen = view.getUint16(at + 28, true), local = view.getUint32(at + 42, true);
+    const name = new TextDecoder().decode(bytes.subarray(at + 46, at + 46 + nameLen));
+    if (name.split("/").pop() === "SystemClassificationGroupDefinitions.json"){
+      const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
+      const data = bytes.subarray(start, start + size);
+      if (method === 0) return new TextDecoder().decode(data);
+      if (method === 8) return new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
+      throw new Error("שיטת דחיסה לא נתמכת");
+    }
+    at += 46 + nameLen + view.getUint16(at + 30, true) + view.getUint16(at + 32, true);
+  }
+  return null;
+}
+
+/* The upload shape: a zip with the classification file at its root, under its standard name. */
+async function buildZip(){
+  const data = new TextEncoder().encode(buildJson());
+  const packed = new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new CompressionStream("deflate-raw"))).arrayBuffer());
+  const name = new TextEncoder().encode("SystemClassificationGroupDefinitions.json");
+  const d = new Date();
+  const time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
+  const date = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+  const record = fields => {
+    const view = new DataView(new ArrayBuffer(fields.reduce((n,f) => n + f[0], 0)));
+    let at = 0;
+    for (const [size, value] of fields){ size === 2 ? view.setUint16(at, value, true) : view.setUint32(at, value, true); at += size; }
+    return new Uint8Array(view.buffer);
+  };
+  // version, flags, method (deflate), time, date, crc, sizes, name length, extra length
+  const common = [[2,20],[2,0],[2,8],[2,time],[2,date],[4,crc32(data)],[4,packed.length],[4,data.length],[2,name.length],[2,0]];
+  const local = record([[4,0x04034b50], ...common]);
+  const central = record([[4,0x02014b50],[2,20], ...common, [2,0],[2,0],[2,0],[4,0],[4,0]]);
+  const offset = local.length + name.length + packed.length;
+  const end = record([[4,0x06054b50],[2,0],[2,0],[2,1],[2,1],[4,central.length + name.length],[4,offset],[2,0]]);
+  return new Blob([local, name, packed, central, name, end], {type:"application/zip"});
+}
+
+/* ---------- files ---------- */
+async function handleFiles(files){
+  state.errors = [];
+  const list = [...files];
+  for (let i = 0; i < list.length; i++){
+    const f = list[i], lower = f.name.toLowerCase();
+    const isZip = lower.endsWith(".zip");
+    const isJson = isZip || lower.endsWith(".json"), isHtml = lower.endsWith(".html") || lower.endsWith(".htm");
+    if (!isJson && !isHtml){ state.ignored.push(f.name); continue; }
+    $("loading").hidden = false;
+    $("loading").textContent = `קורא קבצים… ${i+1} מתוך ${list.length}`;
+    await new Promise(r => setTimeout(r));
+    try {
+      let text = isZip ? await readZip(f) : await f.text();
+      if (text === null){ state.errors.push(`${f.name} – אין ב-ZIP הזה קובץ SystemClassificationGroupDefinitions.json.`); continue; }
+      text = text.replace(/^\uFEFF/, "");
+      if (isJson){
+        const data = JSON.parse(text);
+        if (!Array.isArray(data?.group_definitions?.property_values)){ state.errors.push(`${f.name} – זה לא קובץ קלאסיפיקציה (אין בו group_definitions).`); continue; }
+        state.cls = data; state.clsName = f.name; state.mode = ""; state.detected = detectMode(data);
+      } else {
+        const report = parseReport(text, f.name);
+        if (!report){ state.errors.push(`${f.name} – לא נמצאה בו טבלת Link Management, כנראה זה לא דוח MCS.`); continue; }
+        // the same report dropped twice is one report
+        const same = r => r.project === report.project && r.cu === report.cu && r.modelDate === report.modelDate && r.reportDate === report.reportDate && r.links.length === report.links.length;
+        if (!state.reports.some(same)) state.reports.push(report);
+      }
+    } catch (e){
+      state.errors.push(`${f.name} – לא הצלחתי לקרוא את הקובץ (${e.message}).`);
+    }
+  }
+  $("loading").hidden = true;
+  state.choices.clear();
+  state.merges.clear();
+  state.cuFilter = "";
+  render();
+}
+
+/* ---------- screen ---------- */
+function render(){
+  const {used, older} = latestPerCu(state.reports);
+  const count = state.cls ? state.cls.group_definitions.property_values.length : 0;
+  $("reset").hidden = !state.cls && !state.reports.length && !state.errors.length;
+  $("drop").classList.toggle("small", !!(state.cls || state.reports.length));
+  $("s1").classList.toggle("done", !!state.cls);
+  $("s2").classList.toggle("done", used.length > 0);
+  $("s1t").textContent = state.cls ? `${state.clsName} · ${count.toLocaleString()} לינקים` : "עוד לא נטען";
+  $("s2t").textContent = used.length ? `${used.length} דוחות CU נטענו. ודא שאלה כל ה-CU בפרויקט.` : "עוד לא נטענו";
+
+  const notes = $("notes"); notes.replaceChildren();
+  for (const e of state.errors) notes.append(el("div", {className:"note bad", textContent:e}));
+  const projects = [...new Set(used.map(r => r.project).filter(Boolean))];
+  if (projects.length > 1) notes.append(el("div", {className:"note bad", textContent:`נטענו דוחות מפרויקטים שונים: ${projects.join(", ")}`}));
+  const dates = [...new Set(used.map(r => r.modelDate).filter(Boolean))];
+  if (dates.length > 1) notes.append(el("div", {className:"note", textContent:`לדוחות יש תאריכי Model Export שונים: ${dates.join(", ")}. בדוק שכולם מהעדכון הנוכחי.`}));
+  if (older.length) notes.append(el("div", {className:"note", textContent:`${older.length} דוחות ישנים יותר לא נלקחו בחשבון. מכל CU נלקח הדוח החדש ביותר.`}));
+
+  $("cuList").replaceChildren(...used.map(r => el("span", {className:"cu", title:r.file,
+    textContent:[r.cu || r.file, r.modelDate, ADDED + r.added].filter(Boolean).join(" · ")})));
+
+  const mode = state.mode || state.detected;
+  $("modeRow").hidden = !state.cls;
+  document.querySelectorAll("#modeRow button").forEach(b => b.classList.toggle("on", b.dataset.mode === mode));
+  $("modeHint").textContent = state.mode && state.mode !== state.detected ? "נבחר ידנית" : "זוהה אוטומטית מהקובץ";
+  const ready = !!state.cls && used.length > 0;
+  $("results").hidden = $("bar").hidden = !ready;
+  if (!ready) return;
+  state.mode = mode;
+  const groups = mode === "groups";
+  state.result = groups ? analyseGroups(state.cls, used) : analyse(state.cls, used);
+  const {missing} = state.result;
+
+
+  const boxes = groups ? [] : [...state.result.conflicts.map(c => choiceBox(c, `${c.id} – מופיע בדוחות עם כמה שמות`, "להשאיר בלי שם")),
+       ...state.result.differences.map(d => choiceBox(d, `${d.id} – לינק חדש ב-MCS, אבל כבר יש לו שם אחר`, `להשאיר את השם הקיים: ${d.current}`))];
+  $("decideCard").hidden = !boxes.length;
+  $("decide").replaceChildren(...boxes);
+  renderAdvice();
+
+  renderSummary();
+}
+
+function choiceBox(item, title, keepLabel){
+  const box = el("div", {className:"choice"}, el("b", {textContent:title}));
+  const option = (name, label, extra) => {
+    const radio = el("input", {type:"radio", name:"c" + item.index, checked:name === null});
+    radio.onchange = () => { name === null ? state.choices.delete(item.index) : state.choices.set(item.index, name); renderSummary(); };
+    box.append(el("label", {}, radio, el("span", {className:name === null ? "" : "ltr", textContent:label}), el("span", {className:"hint", textContent:extra || ""})));
+  };
+  option(null, keepLabel);
+  item.options.forEach(o => option(o.name, o.name, o.cus.join(", ")));
+  return box;
+}
+
+const newIds = () => new Set(latestPerCu(state.reports).used.flatMap(r => r.links.filter(l => l[2]).map(l => l[0])));
+const newBadge = isNew => el("span", {className:isNew ? "badge" : "hint", textContent:isNew ? "➕ חדש בעדכון" : "(לא חדש)"});
+
+/* the links of a repeated group that sit outside its largest entry */
+function smallerIds(group){
+  const same = state.cls.group_definitions.property_values.filter(e => e.group_name === group);
+  const largest = same.reduce((a,b) => b.match.length > a.match.length ? b : a);
+  return same.filter(e => e !== largest).flatMap(e => e.match);
+}
+
+function renderAdvice(){
+  const items = [];
+  if (state.mode === "groups"){
+    const check = (on, toggle, ...content) => {
+      const input = el("input", {type:"checkbox", checked:on});
+      input.onchange = () => { toggle(input.checked); renderSummary(); };
+      return el("div", {className:"choice"}, el("label", {}, input, ...content));
+    };
+    for (const r of state.result.recommendations) items.push(check(state.choices.has(r.id),
+      on => on ? state.choices.set(r.id, r.suggested) : state.choices.delete(r.id),
+      el("span", {textContent:"להעביר את"}), el("span", {className:"ltr", textContent:r.name}),
+      el("span", {className:"hint", dir:"ltr", textContent:`ID ${r.id}`}),
+      newBadge(r.isNew),
+      el("span", {textContent:"מ-"}), el("span", {className:"ltr", textContent:r.group}),
+      el("span", {textContent:"אל"}), el("b", {className:"ltr", textContent:r.suggested})));
+    for (const d of state.result.duplicates) items.push(check(state.merges.has(d.group),
+      on => on ? state.merges.add(d.group) : state.merges.delete(d.group),
+      el("span", {textContent:"לאחד את הקבוצה הכפולה"}), el("b", {className:"ltr", textContent:d.group}),
+      el("span", {className:"hint", textContent:`${d.entries} רשומות, ${d.links} לינקים`}),
+      ...smallerIds(d.group).flatMap(id => [el("span", {className:"hint", dir:"ltr", textContent:`ID ${id}`}), newBadge(newIds().has(id))])));
+  }
+  $("adviceCard").hidden = !items.length;
+  $("adviceTitle").textContent = `⚠ אזהרה: ${items.length} המלצות על שיוכים קיימים`;
+  $("advice").replaceChildren(...items);
+}
+
+/* everything the download still leaves without a name or group: assigned by hand in the system */
+function manualRows(){
+  const {decisions = [], conflicts = [], missing} = state.result;
+  return [
+    ...decisions.map(d => ({id:d.id, name:d.name, why:"אין UPN-System-Trade בשם", options:d.options})),
+    ...conflicts.filter(c => !state.choices.has(c.index)).map(c => ({id:c.id, name:c.options.map(o => o.name).join(" / "), why:"כמה שמות ב-MCS"})),
+    ...missing.map(m => ({id:m.id, name:"", why:"לא נמצא באף דוח MCS. בדוק שנטענו כל ה-CU"}))
+  ];
+}
+
+function renderManual(){
+  const rows = manualRows();
+  $("manualCard").hidden = !rows.length;
+  $("manualTitle").textContent = `⚠ ${rows.length} לינקים נשארו בלי ${state.mode === "groups" ? "קבוצה" : "שם"}`;
+  $("manual").replaceChildren(...rows.map(r => el("tr", {},
+    el("td", {className:"ltr", textContent:r.id}),
+    el("td", {className:"ltr", textContent:r.name || "—"}),
+    el("td", {textContent:r.why}),
+    el("td", {className:"ltr", textContent:(r.options || []).join(", ") || "—"}))));
+}
+
+/* id -> [name of its entry, still unnamed, links sharing that name] */
+function placementOf(values){
+  const sizes = new Map();
+  for (const e of values) sizes.set(e.group_name, (sizes.get(e.group_name) || 0) + e.match.length);
+  return new Map(values.flatMap(e => e.match.map(i => [i, [e.group_name, isUnnamed(e), sizes.get(e.group_name)]])));
+}
+
+const STATUS = {grouped:"נוסף לקבוצה", named:"קיבל שם", changed:"שונה לפי בחירתך", unchanged:"כבר היה משויך, לא שונה",
+  manual:"לשיוך ידני במערכת", not_in_classification:"לא קיים ב-JSON"};
+
+/* one row per link: everything the download changes, plus every link the MCS marks as added */
+function tableRows(){
+  const before = placementOf(state.cls.group_definitions.property_values);
+  const after = placementOf(JSON.parse(buildJson()).group_definitions.property_values);
+  const oldNames = new Set([...before.values()].map(v => v[0]));
+  const byParent = new Set((state.result.moves || []).filter(m => m.parent).map(m => m.id));
+  const seen = new Map(), added = new Map();   // added: "id\nname" rows the MCS marks ➕
+  for (const r of latestPerCu(state.reports).used) for (const [id, name, isNew] of r.links){
+    if (!seen.has(id)) seen.set(id, {names:new Set(), cus:new Set()});
+    seen.get(id).names.add(name);
+    seen.get(id).cus.add(r.cu);
+    if (!isNew) continue;
+    const key = `${id}\n${name}`;
+    if (!added.has(key)) added.set(key, {id, name, cus:new Set()});
+    added.get(key).cus.add(r.cu);
+  }
+  const newIds = new Set([...added.values()].map(x => x.id));
+  const items = [...added.values()].map(x => ({...x, isNew:true}));
+  for (const [id, old] of before){
+    if (newIds.has(id) || !seen.has(id) || !after.has(id) || after.get(id)[0] === old[0]) continue;
+    items.push({id, name:[...seen.get(id).names].join(" / "), cus:seen.get(id).cus, isNew:false});
+  }
+  return items.map(x => {
+    const old = before.get(x.id), now = after.get(x.id), row = {...x, cus:[...x.cus].sort()};
+    if (!old) return {...row, status:"not_in_classification"};
+    const status = now[1] ? "manual" : old[1] ? (state.mode === "groups" ? "grouped" : "named") : now[0] !== old[0] ? "changed" : "unchanged";
+    return {...row, status, now:now[0], was:status === "changed" ? old[0] : "", size:now[2], newGroup:status === "grouped" && !oldNames.has(now[0]), byParent:byParent.has(x.id)};
+  });
+}
+
+const FLAGS = {isNew:"➕ חדש ב-MCS", newGroup:"קבוצה חדשה", byParent:"לפי ההורה"};
+const tags = x => Object.keys(FLAGS).filter(k => x[k]);
+const shownNow = x => x.status === "manual" || !x.now ? "" : x.now;
+const matches = (x, key) => !key || x.status === key || !!x[key];
+
+function visibleRows(all){
+  const q = $("search").value.trim().toLowerCase();
+  return all.filter(x => matches(x, state.tableFilter) && (!state.cuFilter || x.cus.includes(state.cuFilter)) &&
+    (!q || [x.id, x.name, x.now || ""].some(t => t.toLowerCase().includes(q))));
+}
+
+function renderTable(){
+  const all = tableRows();
+  $("allCard").hidden = !all.length;
+  $("allTitle").textContent = `כל הלינקים בעדכון הזה (${all.length})`;
+  if (!all.some(x => matches(x, state.tableFilter))) state.tableFilter = "";
+  const chips = (box, options, field) => $(box).replaceChildren(...options.flatMap(([key, label, n]) => {
+    if (!n) return [];
+    const b = el("button", {className:"cu" + ((state[field] || "") === key ? " on" : ""), textContent:`${label} (${n})`});
+    b.onclick = () => { state[field] = key; renderTable(); };
+    return [b];
+  }));
+  chips("allFilter", [["", "הכול"], ...Object.entries(STATUS), ...Object.entries(FLAGS)].map(([key, label]) => [key, label, all.filter(x => matches(x, key)).length]), "tableFilter");
+  const cus = [...new Set(all.flatMap(x => x.cus))].sort((a,b) => a.localeCompare(b, undefined, {numeric:true}));
+  chips("filter", cus.length > 1 ? [["", "כל ה-CU", all.length], ...cus.map(c => [c, c, all.filter(x => x.cus.includes(c)).length])] : [], "cuFilter");
+  const badge = text => el("span", {className:"badge", dir:"rtl", textContent:text, style:"white-space:nowrap"});
+  /* what changed comes first, what is not in the JSON comes last */
+  const order = Object.keys(STATUS);
+  const rows = visibleRows(all).sort((a,b) => order.indexOf(a.status) - order.indexOf(b.status)).map(x => el("tr", {},
+    el("td", {className:"ltr", textContent:x.id}),
+    el("td", {className:"ltr"}, x.name, ...(x.isNew ? [badge(FLAGS.isNew)] : [])),
+    el("td", {}, STATUS[x.status], ...(x.byParent ? [badge(FLAGS.byParent)] : [])),
+    el("td", {className:"ltr"}, shownNow(x) || "—", ...(x.newGroup ? [badge("חדשה")] : []), ...(x.was ? [el("div", {className:"hint", textContent:`קודם: ${x.was}`})] : [])),
+    el("td", {textContent:!shownNow(x) ? "—" : x.size === 1 ? "1 (בודד)" : String(x.size)}),
+    el("td", {textContent:x.cus.join(", ")})));
+  if (!rows.length) rows.push(el("tr", {}, el("td", {colSpan:6, className:"hint", textContent:"לא נמצאו תוצאות."})));
+  $("allRows").replaceChildren(...rows);
+}
+
+/* three cards that answer: what was done, what is left for me, what should I check */
+function renderStats(done){
+  const groups = state.mode === "groups", left = manualRows().length;
+  const old = groups ? state.result.recommendations.length + state.result.duplicates.length : state.result.differences.length;
+  $("nNamed").textContent = done;
+  $("nNamedLabel").textContent = groups ? "שויכו לקבוצה אוטומטית" : "קיבלו שם אוטומטית";
+  $("nNamedText").textContent = groups ? "לינקים בלי קבוצה שהסוכן שייך" : "לינקים בלי שם שהסוכן מילא";
+  $("nManual").textContent = left;
+  $("statManual").className = "stat " + (left ? "red" : "green");
+  /* the reason is named: not every link left over is missing from the MCS */
+  const {decisions = [], conflicts = [], missing} = state.result;
+  const parts = [[missing.length, "לא קיימים ב-MCS"], [decisions.length, "קיימים ב-MCS אבל בלי מבנה בשם"],
+    [conflicts.filter(c => !state.choices.has(c.index)).length, "עם כמה שמות ב-MCS"]].filter(([n]) => n);
+  $("nManualText").textContent = left ? `הסיבה: ${parts.map(([n, text]) => `${n} ${text}`).join(", ")}` : "✓ אין מה לעשות ידנית";
+  $("nOld").textContent = old;
+  $("statOld").className = "stat " + (old ? "amber" : "green");
+  $("nOldText").textContent = old ? "לא שונו. כדאי לבדוק אותם בתיבה למטה" : "✓ לא נמצאו אי-התאמות";
+}
+
+function renderGroupSummary(){
+  renderManual();
+  renderTable();
+  const {moves, decisions, missing} = state.result;
+  const total = moves.length, advice = state.choices.size + state.merges.size;
+  const fresh = new Set([...placements().values()].filter(g => !state.result.groups.includes(g))).size;
+  renderStats(total);
+  const left = [];
+  if (decisions.length) left.push(`${decisions.length} לשיוך ידני במערכת`);
+  if (missing.length) left.push(`${missing.length} לא נמצאו ב-MCS`);
+  const title = total ? `${total} לינקים ישויכו לקבוצה` : left.length ? "אין לינקים לשיוך אוטומטי" : "אין לינקים בלי שם";
+  const {recommendations, duplicates} = state.result;
+  const existing = [recommendations.length ? `${recommendations.length} לינקים קיימים בקבוצה לא תואמת` : "",
+    duplicates.length ? `${duplicates.length} קבוצות כפולות` : ""].filter(Boolean).join(", ");
+  const detail = [left.join(", "), existing ? `⚠ אזהרה: ${existing} (לא שונו)` : "", fresh ? `קבוצות חדשות שייפתחו: ${fresh}` : ""].filter(Boolean).join(". ");
+  showSummary(title, detail, !left.length && !existing, total + advice, total + advice
+    ? `${total} לינקים חדשים${advice ? `, ועוד ${advice} המלצות שסימנת` : ""}.` : "אין שינויים להורדה.");
+}
+
+function showSummary(title, detail, good, changes, barText){
+  const v = $("verdict");
+  v.className = "verdict " + (good ? "good" : "warn");
+  v.replaceChildren(title, el("small", {textContent:detail}));
+  $("download").disabled = !changes;
+  $("barText").textContent = barText;
+}
+
+function renderSummary(){
+  if (state.mode === "groups") return renderGroupSummary();
+  renderManual();
+  renderTable();
+  const {named, conflicts, differences, missing} = state.result;
+  const open = conflicts.filter(c => !state.choices.has(c.index)).length;
+  const total = named.length + state.choices.size;
+  renderStats(total);
+  let title, detail = "", good = false;
+  if (missing.length || open){
+    title = `${total} לינקים יקבלו שם, ${missing.length + open} יישארו בלי שם`;
+    detail = open ? "בחר שמות בחלק \"דורש את ההחלטה שלך\"." : "הלינקים שנשארו לא מופיעים בדוחות שטענת.";
+  } else if (total){
+    title = `מוכן: ${total} לינקים יקבלו שם, ולא נשארו לינקים בלי שם`; good = true;
+    detail = differences.length ? "יש גם שמות קיימים ששונים מה-MCS. הם לא ישתנו בלי בחירה שלך." : "";
+  } else {
+    title = "אין לינקים בלי שם, אין מה לעדכן"; good = true;
+  }
+  showSummary(title, detail, good, total, total ? `${total} שמות בקובץ. שאר הקובץ נשאר ללא שינוי.` : "אין שינויים להורדה.");
+}
+
+/* ---------- actions ---------- */
+async function copy(button, text){
+  let ok = true;
+  try { await navigator.clipboard.writeText(text); }
+  catch { const t = el("textarea", {value:text}); document.body.append(t); t.select(); ok = document.execCommand("copy"); t.remove(); }
+  const label = button.textContent;
+  button.textContent = ok ? "הועתק ✓" : "ההעתקה נכשלה";
+  setTimeout(() => button.textContent = label, 1500);
+}
+$("copyManual").onclick = e => copy(e.target, manualRows().map(r => `${r.id}\t${r.name}`).join("\n"));
+$("copyAll").onclick = e => copy(e.target, [["Document ID", "Link Name", "Status", "Group / Name", "Links in group", "Tags", "CU"],
+  ...visibleRows(tableRows()).map(x => [x.id, x.name, STATUS[x.status], shownNow(x), shownNow(x) ? x.size : "", tags(x).map(k => FLAGS[k]).join(", "), x.cus.join(", ")])].map(r => r.join("\t")).join("\n"));
+document.querySelectorAll("#modeRow button").forEach(b => b.onclick = () => {
+  state.mode = b.dataset.mode;
+  state.choices.clear(); state.merges.clear(); state.cuFilter = state.tableFilter = "";
+  render();
+});
+$("search").oninput = renderTable;
+$("download").onclick = async () => {
+  const d = new Date(), p = n => String(n).padStart(2,"0");
+  const project = (state.reports.find(r => r.project)?.project || "classification").replace(/[\\/:*?"<>|]+/g, "-");
+  const url = URL.createObjectURL(await buildZip());
+  const a = el("a", {href:url, download:`NAMED_${project}_${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.zip`});
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  $("barText").textContent = `הקובץ ירד לתיקיית ההורדות: ${a.download}`;
+};
+$("reset").onclick = () => { fresh(); $("search").value = ""; render(); };
+
+/* dropped folders are walked so a whole MCS tree can be dragged in */
+async function walk(entry){
+  if (entry.isFile) return [await new Promise((res, rej) => entry.file(res, rej))];
+  const reader = entry.createReader(), out = [];
+  for (;;){
+    const batch = await new Promise((res, rej) => reader.readEntries(res, rej));
+    if (!batch.length) return out;
+    for (const e of batch) out.push(...await walk(e));
+  }
+}
+const drop = $("drop");
+drop.onclick = () => $("pick").click();
+drop.onkeydown = e => { if (e.key === "Enter" || e.key === " "){ e.preventDefault(); $("pick").click(); } };
+$("pick").onchange = e => { const files = [...e.target.files]; e.target.value = ""; handleFiles(files); };
+window.addEventListener("dragover", e => { e.preventDefault(); drop.classList.add("over"); });
+window.addEventListener("dragleave", e => { if (!e.relatedTarget) drop.classList.remove("over"); });
+window.addEventListener("drop", async e => {
+  e.preventDefault();
+  drop.classList.remove("over");
+  const files = [...e.dataTransfer.files];
+  const entries = [...e.dataTransfer.items].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+  if (!entries.some(x => x.isDirectory)) return handleFiles(files);
+  const all = [];
+  for (const x of entries) all.push(...await walk(x));
+  handleFiles(all);
+});
+</script>
+</body>
+</html>

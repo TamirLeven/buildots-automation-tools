@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>F62 Project Checker</title>
+<style>
+  :root{
+    --bg:#f4f5f8; --card:#fff; --ink:#1b2130; --muted:#667085; --line:#e2e5ec;
+    --ok:#12703f; --ok-bg:#e5f4ec; --warn:#8a5a00; --warn-bg:#fff3d1;
+    --bad:#b42318; --bad-bg:#fde8e6; --ign:#5a6377; --ign-bg:#eceff4; --accent:#2747d6;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",Arial,sans-serif}
+  .wrap{max-width:1080px;margin:0 auto;padding:26px 20px 70px}
+  header{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:4px}
+  h1{font-size:25px;margin:0}
+  .sub{color:var(--muted);margin:2px 0 18px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+  .tabs{display:flex;gap:6px;margin-bottom:14px}
+  .tab{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 16px;cursor:pointer;font:inherit}
+  .tab.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  .drop{border:2px dashed #b9c1d6;border-radius:12px;padding:30px 16px;text-align:center;background:#fafbfe;cursor:pointer;transition:.15s}
+  .drop.over{border-color:var(--accent);background:#eef2ff}
+  .drop b{display:block;font-size:17px;margin-bottom:4px}
+  .drop span{color:var(--muted);font-size:14px}
+  textarea{width:100%;min-height:150px;resize:vertical;border:1px solid var(--line);border-radius:8px;padding:12px;
+    font:14px/1.6 Consolas,"Courier New",monospace;direction:ltr;text-align:left;background:#fbfcfe;color:var(--ink)}
+  textarea:focus,input[type=search]:focus{outline:2px solid var(--accent);border-color:transparent}
+  .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+  button,.btn{font:inherit;border:1px solid var(--line);background:#fff;color:var(--ink);padding:8px 14px;border-radius:8px;cursor:pointer}
+  button:hover,.btn:hover{background:#f0f2f7}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  button.primary:hover{background:#1f3bb5}
+  .spacer{flex:1}
+  .hint{color:var(--muted);font-size:13px}
+  .radio{display:flex;gap:14px;align-items:center}
+  .radio label{cursor:pointer}
+  details{margin-top:14px}
+  summary{cursor:pointer;color:var(--accent);font-weight:600}
+  .rules{margin:10px 0 0;padding:0 20px;color:#39425a;font-size:14px}
+  .rules li{margin:3px 0}
+  code,.mono{font-family:Consolas,"Courier New",monospace;direction:ltr;unicode-bidi:embed}
+  code{background:#eef1f8;padding:1px 6px;border-radius:5px}
+  #results{display:none;margin-top:22px}
+  .verdict{padding:16px 18px;border-radius:12px;font-size:18px;font-weight:700;margin-bottom:14px}
+  .verdict small{display:block;font-weight:400;font-size:14px;margin-top:2px}
+  .verdict.good{background:var(--ok-bg);color:var(--ok)}
+  .verdict.bad{background:var(--bad-bg);color:var(--bad)}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:12px;margin-bottom:14px}
+  .ecard{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .ecard h3{margin:0 0 8px;font-size:16px;display:flex;justify-content:space-between;align-items:baseline}
+  .ecard h3 span{color:var(--muted);font-weight:400;font-size:13px}
+  .bar{display:flex;height:10px;border-radius:6px;overflow:hidden;background:#eef0f5;margin-bottom:10px}
+  .bar i{display:block}
+  .nums{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;text-align:center}
+  .nums div{font-size:12px;color:var(--muted)}
+  .nums b{display:block;font-size:19px;color:var(--ink)}
+  .filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+  .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 13px;cursor:pointer;font-size:14px;user-select:none}
+  .chip.on{border-color:var(--accent);box-shadow:0 0 0 2px #2747d633}
+  .chip b{margin-inline-start:6px}
+  input[type=search]{border:1px solid var(--line);border-radius:8px;padding:7px 12px;font:inherit;min-width:220px;direction:ltr;text-align:left}
+  table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  th{background:#1b2130;color:#fff;font-weight:600;font-size:13px;padding:9px 10px;text-align:start;position:sticky;top:0}
+  td{padding:9px 10px;border-top:1px solid var(--line);vertical-align:top;font-size:14px}
+  tr.ok td:first-child{box-shadow:inset -5px 0 var(--ok)} tr.warn td:first-child{box-shadow:inset -5px 0 #e0a400}
+  tr.bad td:first-child{box-shadow:inset -5px 0 var(--bad)} tr.ign td:first-child,tr.skip td:first-child{box-shadow:inset -5px 0 #8b94a8}
+  .badge{display:inline-block;font-size:12px;border-radius:999px;padding:2px 10px;font-weight:600;white-space:nowrap}
+  .b-ok{background:var(--ok-bg);color:var(--ok)} .b-warn{background:var(--warn-bg);color:var(--warn)}
+  .b-bad{background:var(--bad-bg);color:var(--bad)} .b-ign,.b-skip{background:var(--ign-bg);color:var(--ign)}
+  .b-ph{background:#e8edff;color:#2a3fa8} .b-ent{background:#f0f2f7;color:#39425a}
+  td.name{font:13.5px Consolas,"Courier New",monospace;direction:ltr;text-align:left;word-break:break-all}
+  ul.msgs{margin:0;padding:0 16px}
+  .fix{display:flex;gap:6px;align-items:center;flex-wrap:wrap;direction:ltr}
+  .fix .mono{background:#eef9f1;border:1px solid #cfe9d8;border-radius:6px;padding:1px 7px;font-size:13px}
+  .fix button{padding:2px 9px;font-size:12px}
+  .more{text-align:center;margin:12px 0}
+  .empty{color:var(--muted);text-align:center;padding:26px}
+  .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#1b2130;color:#fff;padding:9px 18px;border-radius:8px;opacity:0;transition:.2s;pointer-events:none;max-width:90vw}
+  .toast.show{opacity:1}
+  @media (max-width:700px){th:nth-child(5),td:nth-child(5){display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1>F62 Project Checker</h1></header>
+  <p class="sub">בודק שמות של Element ו-Activity בפרויקט F62 מול חוקי השמות. רץ כולו בדפדפן, בלי התקנה, ושום מידע לא נשלח החוצה.</p>
+
+  <div class="card">
+    <div class="tabs">
+      <button class="tab on" data-tab="file">קובץ</button>
+      <button class="tab" data-tab="paste">הדבקת שמות</button>
+    </div>
+
+    <div id="pane-file">
+      <div class="drop" id="drop">
+        <b>גרור לכאן קובץ, או לחץ לבחירה</b>
+        <span>Translations (.xlsx) · Config (.zip) · ModelElementTypesDefinitions.json · .txt / .csv</span>
+      </div>
+      <input type="file" id="file" accept=".xlsx,.zip,.json,.txt,.csv,.tsv" hidden>
+      <div class="hint" style="margin-top:8px">קובץ Translations בודק Element + Activity + הצלבות. ZIP / JSON בודקים Element בלבד.</div>
+    </div>
+
+    <div id="pane-paste" hidden>
+      <textarea id="input" spellcheck="false" placeholder="Pipe Large Bore - 153-FP-SHA&#10;Duct Small Bore - 132-MX-HHI - Phase 1+2&#10;Damper - 131-MX-APO - Phase 1+2"></textarea>
+      <div class="row">
+        <div class="radio">
+          <span class="hint">סוג השמות:</span>
+          <label><input type="radio" name="kind" value="element" checked> Element</label>
+          <label><input type="radio" name="kind" value="activity"> Activity</label>
+        </div>
+        <span class="spacer"></span>
+        <button id="sample">טען דוגמה</button>
+        <button id="clear">נקה</button>
+        <button class="primary" id="go">בדוק</button>
+      </div>
+      <div class="hint" style="margin-top:6px">שם אחד בכל שורה · Ctrl + Enter לבדיקה</div>
+    </div>
+
+    <details>
+      <summary>מה נחשב שם תקין?</summary>
+      <ul class="rules">
+        <li><b>Element:</b> <code>Type - UPN-SYSTEM-TRADE</code> ובפאזה 1+2 גם <code> - Phase 1+2</code> בסוף. ב-<b>Phase 3 אין סיומת</b>.</li>
+        <li><b>Activity:</b> <code>Type - UPN-SYSTEM-TRADE - Phase 3</code> או <code>- Phase 1+2</code>. הסיומת חובה.</li>
+        <li><b>Type:</b> בדיוק כמו ברשימה, כולל אותיות גדולות וקטנות (<code>Cable Tray</code>, לא <code>cable tray</code>). רק <code>Pipe</code>, <code>Valve</code>, <code>Hanger</code>, <code>Duct</code> יכולים לקבל <code>Large Bore</code> / <code>Small Bore</code>.</li>
+        <li><b>UPN:</b> בדיוק 3 ספרות, וקיים ב-Project System (כשהוא נמצא בקובץ). <b>SYSTEM:</b> 2 תווים, בדרך כלל אותיות (ספרה מותרת, כמו <code>P0</code>). <b>TRADE:</b> בדיוק 3 אותיות.</li>
+        <li><b>רווחים:</b> סביב המקף אחרי ה-Type בדיוק <code> - </code> (רווח, מקף, רווח). בתוך הקוד מקפים בלי רווחים. לפני ה-Phase: <code> - </code> בלבד.</li>
+        <li><b>חריג</b> (מסומן ולא שגיאה): Type שלא ברשימה, Activity בלי Phase, UPN שלא ב-Project System, Element בלי Activity עם אותו קוד ואותה Phase (ולהפך), כפילות.</li>
+        <li><b>לא נבדק:</b> statuses, Activity Group, Trade, Building Structure, Descriptions, Schedule Types. שמות בלי קוד (כמו <code>Door</code>) מדולגים.</li>
+      </ul>
+    </details>
+  </div>
+
+  <div id="results">
+    <div id="verdict" class="verdict"></div>
+    <div class="cards" id="cards"></div>
+    <div class="filters" id="filters"></div>
+    <div class="row" style="margin:0 0 12px">
+      <input type="search" id="q" placeholder="חיפוש בשם / בהערה">
+      <span class="spacer"></span>
+      <button id="copyFixed">העתק שמות מתוקנים</button>
+      <button id="csv">הורד CSV (נפתח באקסל)</button>
+    </div>
+    <div id="tableWrap"></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const BORE_BASES = ["Pipe", "Valve", "Hanger", "Duct"];
+const OTHER_TYPES = ["Damper", "Grille", "Conduits", "Cable Tray", "Electrical Panel", "Transformer", "Control Panel", "Lighting Fixture", "Junction Box", "Socket", "Switch Box", "Fire Alarm Panel", "Speaker", "Pump", "Receptacle", "Electrical Cabinet", "Sink", "Water Heater", "Fan coil", "Toilet", "Security Devices", "Security Camera", "Access Reader", "Communication Panel", "Communication Board", "Telephone Devices", "Telecom Rack", "Gutter"];
+const ELEMENT_TYPES = ["Pipe", "Valve", "Hanger", "Duct", "Pipe Large Bore", "Pipe Small Bore", "Valve Large Bore", "Valve Small Bore", "Hanger Large Bore", "Hanger Small Bore", "Duct Large Bore", "Duct Small Bore", "Damper", "Grille", "Conduits", "Cable Tray", "Electrical Panel", "Transformer", "Control Panel", "Lighting Fixture", "Junction Box", "Socket", "Switch Box", "Fire Alarm Panel", "Speaker", "Pump", "Receptacle", "Electrical Cabinet", "Sink", "Water Heater", "Fan coil", "Toilet", "Security Devices", "Security Camera", "Access Reader", "Communication Panel", "Communication Board", "Telephone Devices", "Telecom Rack", "Gutter"];
+const ACTIVITY_TYPES = ["Pipework", "Ductwork", "Conduits", "Cable Tray", "Electrical Equipment", "Fire Alarm Device", "Electrical Fixture", "Support", "Communication Device", "Control Panel", "Security Device", "Plumbing Fixture", "Hanger Small Bore", "Mechanical Equipment", "Lighting Fixture"];
+const IGNORED = ["Floor Drain", "Cap", "Pipe Insulations", "Pipe Tap", "Pipe Weld", "Pipe Nipple", "Sprinkler Head", "Opening", "Air Gauge", "Stairs", "Adapter", "Bolt", "Bushing", "Chain Wheel", "Clearances", "Gasket", "Rod", "Nut", "Washer", "Blue Banger", "Wall Leave out", "Olet", "plug", "POC", "Mech Screen", "Vented Paddle"];
+const P12=" - Phase 1+2";
+
+// ===================== Rules engine (mirror of f62_check_project.py) =====================
+function lev(a,b){
+  let prev=Array.from({length:b.length+1},(_,i)=>i);
+  for(let i=1;i<=a.length;i++){
+    const cur=[i];
+    for(let j=1;j<=b.length;j++)
+      cur.push(Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1)));
+    prev=cur;
+  }
+  return prev[b.length];
+}
+function closest(txt,types){
+  const t=txt.replace(/\s+/g," ").trim().toLowerCase();
+  let best=null,bd=99;
+  for(const ty of types){const d=lev(t,ty.toLowerCase());if(d<bd){best=ty;bd=d}}
+  return bd<=Math.max(2,Math.floor(t.length/4))?best:null;
+}
+function checkName(raw,kind){
+  const types=kind==="element"?ELEMENT_TYPES:ACTIVITY_TYPES;
+  const name=raw.trim();
+  const res={name:raw,status:"ok",type:"",phase:"",code:null,msgs:[],fix:""};
+  const bad=m=>{res.status="bad";res.msgs.push(m)};
+  const warn=m=>{if(res.status==="ok")res.status="warn";res.msgs.push(m)};
+  const m=name.match(/^([^-]*?)(\s*)-(\s*)([\s\S]*)$/);
+  let typeTxt=(m?m[1]:name).trim();
+  if(kind==="element"){
+    const ign=IGNORED.find(x=>x.toLowerCase()===typeTxt.toLowerCase());
+    if(ign){res.status="ign";res.msgs.push(`"${ign}" ברשימת ה-Elements שמתעלמים מהם ב-F62`);return res}
+  }
+  if(!m){res.status="skip";res.msgs.push("שם בלי קוד UPN-SYSTEM-TRADE - לא נבדק");return res}
+  let sp1=m[2],sp2=m[3],rest=m[4],fixable=true;
+  const mm=typeTxt.match(/^(.*\S)\s+(\d{3})$/);
+  if(mm){typeTxt=mm[1];rest=mm[2]+"-"+rest;sp1=" ";sp2=" ";bad("חסר ' - ' (רווח, מקף, רווח) בין הסוג לקוד")}
+
+  let typ=types.includes(typeTxt)?typeTxt:null;
+  if(!typ){
+    const norm=typeTxt.replace(/\s+/g," ").toLowerCase();
+    const ci=types.find(t=>t.toLowerCase()===norm);
+    const bm=kind==="element"?typeTxt.match(/^([\s\S]*?)\s+(large|small)\s+bore$/i):null;
+    const bb=bm&&[...OTHER_TYPES,...BORE_BASES].find(t=>t.toLowerCase()===bm[1].toLowerCase());
+    if(bb&&!BORE_BASES.includes(bb)){typ=bb;bad(`"${bb}" לא יכול לקבל Large/Small Bore - רק Pipe, Valve, Hanger ו-Duct`)}
+    else if(ci){typ=ci;bad(`אותיות גדולות/קטנות או רווחים בסוג: "${typeTxt}" צריך להיות בדיוק "${ci}"`)}
+    else{
+      const c=closest(typeTxt,types);
+      typ=typeTxt;fixable=false;
+      warn(`חריג: הסוג "${typeTxt}" לא ברשימת ה-F62`+(c?` (הכוונה אולי ל-"${c}"?)`:""));
+    }
+  }
+  res.type=typ;
+  if(!mm&&(sp1!==" "||sp2!==" "))bad("אחרי הסוג חייב להיות ' - ' - בדיוק רווח אחד מכל צד");
+
+  const sm=rest.match(/^([\s\S]*?)(\s*-?\s*Phase\b[\s\S]*)$/i);
+  let code=sm?sm[1]:rest,suf=sm?sm[2]:"",phase;
+  const isP12=/^\s*-?\s*Phase\s*1\s*\+\s*2\s*$/i, isP3=/^\s*-?\s*Phase\s*3\s*$/i;
+  if(kind==="element"){
+    phase="3";
+    if(suf===P12)phase="1+2";
+    else if(suf){
+      if(isP12.test(suf)){phase="1+2";bad(`הסיומת "${suf}" לא כתובה נכון - צריך בדיוק " - Phase 1+2"`)}
+      else if(isP3.test(suf)){bad("ב-Phase 3 של Element אין שום סיומת - יש להסיר את ' - Phase 3'")}
+      else{phase="?";fixable=false;bad(`סיומת לא חוקית "${suf.trim()}" - מותר רק ללא סיומת (Phase 3) או " - Phase 1+2"`)}
+    }
+  }else{
+    if(suf===P12||suf===" - Phase 3")phase=suf.slice(" - Phase ".length);
+    else if(isP12.test(suf)){phase="1+2";bad(`הסיומת "${suf}" לא כתובה נכון - צריך בדיוק " - Phase 1+2"`)}
+    else if(isP3.test(suf)){phase="3";bad(`הסיומת "${suf}" לא כתובה נכון - צריך בדיוק " - Phase 3"`)}
+    else if(suf){phase="?";fixable=false;bad(`סיומת לא חוקית "${suf.trim()}" - מותר רק " - Phase 1+2" או " - Phase 3"`)}
+    else{phase="?";fixable=false;warn("חריג: חסרה סיומת Phase (' - Phase 1+2' או ' - Phase 3')")}
+  }
+  res.phase=phase;
+
+  code=code.replace(/\s+$/,"");
+  const parts=code.split("-");
+  if(!code.trim()){bad("חסר קוד UPN-SYSTEM-TRADE");fixable=false}
+  else if(parts.length!==3){bad(`הקוד "${code}" צריך להיות בדיוק שלושה חלקים: UPN-SYSTEM-TRADE`);fixable=false}
+  else{
+    if(parts.some(p=>p!==p.trim()))bad("בתוך הקוד אסור רווחים סביב המקפים (למשל 132-MX-HHI)");
+    const [upn,sys,trd]=parts.map(p=>p.trim());
+    let okCode=true;
+    if(!/^\d{3}$/.test(upn)){bad(`UPN "${upn}" צריך להיות בדיוק 3 ספרות`);fixable=false;okCode=false}
+    if(!/^[A-Za-z0-9]{2}$/.test(sys)){
+      if(/^[A-Za-z]+$/.test(sys))warn(`SYSTEM "${sys}" - לרוב 2 תווים, כאן ${sys.length}. חריג`);
+      else{bad(`SYSTEM "${sys}" צריך להיות אותיות באנגלית`);fixable=false;okCode=false}
+    }
+    if(!/^[A-Za-z]{3}$/.test(trd)){bad(`TRADE "${trd}" צריך להיות בדיוק 3 אותיות באנגלית`);fixable=false;okCode=false}
+    for(const [lbl,v] of [["SYSTEM",sys],["TRADE",trd]])
+      if(/^[A-Za-z0-9]+$/.test(v)&&v!==v.toUpperCase())warn(`${lbl} "${v}" - בדרך כלל באותיות גדולות`);
+    if(okCode)res.code=[upn,sys.toUpperCase(),trd.toUpperCase()];
+    if(res.status==="bad"&&fixable&&types.includes(typ)){
+      const suffix=phase==="1+2"?P12:(kind==="activity"?" - Phase 3":"");
+      res.fix=`${typ} - ${upn}-${sys}-${trd}${suffix}`;
+    }
+  }
+  return res;
+}
+function runChecks(data){
+  const systems=new Set(data.system);
+  const rows={element:[],activity:[]};
+  for(const kind of ["element","activity"]){
+    const seen=new Map();
+    data[kind].forEach((n,i)=>{
+      const r=checkName(n,kind);r.line=i+1;r.kind=kind;
+      const k=n.trim().toLowerCase();
+      if(seen.has(k)){r.msgs.push(`כפילות - כבר מופיע בשורה ${seen.get(k)}`);if(r.status==="ok")r.status="warn"}
+      else seen.set(k,i+1);
+      if(systems.size&&r.code&&!systems.has(r.code[0])){
+        r.msgs.push(`חריג: UPN ${r.code[0]} לא קיים ב-Project System`);
+        if(r.status==="ok")r.status="warn";
+      }
+      rows[kind].push(r);
+    });
+  }
+  if(rows.element.length&&rows.activity.length){
+    const key=r=>r.code.join("|")+"#"+r.phase;
+    const usable=r=>r.code&&r.phase!=="?";
+    const ek=new Set(rows.element.filter(usable).map(key)),ak=new Set(rows.activity.filter(usable).map(key));
+    for(const r of rows.element)if(usable(r)&&!ak.has(key(r))){r.msgs.push("חריג: אין Activity עם אותו קוד ואותה Phase");if(r.status==="ok")r.status="warn"}
+    for(const r of rows.activity)if(usable(r)&&!ek.has(key(r))){r.msgs.push("חריג: אין Element עם אותו קוד ואותה Phase");if(r.status==="ok")r.status="warn"}
+  }
+  return rows;
+}
+
+// ===================== File readers (no libraries) =====================
+async function inflate(u8){
+  return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());
+}
+function zipIndex(buf){
+  const dv=new DataView(buf),u8=new Uint8Array(buf),dec=new TextDecoder();
+  let e=-1;for(let i=buf.byteLength-22;i>=Math.max(0,buf.byteLength-70000);i--)if(dv.getUint32(i,true)===0x06054b50){e=i;break}
+  if(e<0)throw new Error("קובץ ZIP לא תקין");
+  let n=dv.getUint16(e+10,true),p=dv.getUint32(e+16,true);const idx={};
+  for(;n>0;n--){
+    if(dv.getUint32(p,true)!==0x02014b50)break;
+    const method=dv.getUint16(p+10,true),csize=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),lo=dv.getUint32(p+42,true);
+    idx[dec.decode(u8.subarray(p+46,p+46+nl))]={method,csize,lo};
+    p+=46+nl+xl+cl;
+  }
+  return {idx,dv,u8};
+}
+async function zipRead(z,name){
+  const f=z.idx[name];if(!f)return null;
+  const ds=f.lo+30+z.dv.getUint16(f.lo+26,true)+z.dv.getUint16(f.lo+28,true);
+  let data=z.u8.subarray(ds,ds+f.csize);
+  if(f.method===8)data=await inflate(data);else if(f.method!==0)throw new Error("שיטת דחיסה לא נתמכת");
+  return new TextDecoder().decode(data);
+}
+function colIdx(ref){let n=0;for(const ch of ref.replace(/\d+/g,""))n=n*26+ch.charCodeAt(0)-64;return n-1}
+async function readXlsx(z){
+  const xml=s=>new DOMParser().parseFromString(s,"application/xml");
+  const wb=xml(await zipRead(z,"xl/workbook.xml"));
+  const rels=xml(await zipRead(z,"xl/_rels/workbook.xml.rels"));
+  const sheets=[...wb.getElementsByTagName("sheet")];
+  let sh=sheets.find(s=>s.getAttribute("name")==="PROJECT DATA")||sheets[0];
+  const rid=sh.getAttribute("r:id")||sh.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships","id");
+  let target=[...rels.getElementsByTagName("Relationship")].find(r=>r.getAttribute("Id")===rid).getAttribute("Target");
+  target=target.replace(/^\/?(xl\/)?/,"xl/");
+  const sst=[];const ss=await zipRead(z,"xl/sharedStrings.xml");
+  if(ss)for(const si of xml(ss).getElementsByTagName("si"))sst.push([...si.getElementsByTagName("t")].map(t=>t.textContent).join(""));
+  const rows=[];
+  for(const row of xml(await zipRead(z,target)).getElementsByTagName("row")){
+    const r=[];
+    for(const c of row.getElementsByTagName("c")){
+      const t=c.getAttribute("t"),v=c.getElementsByTagName("v")[0];let val="";
+      if(t==="s"&&v)val=sst[+v.textContent]||"";
+      else if(t==="inlineStr")val=[...c.getElementsByTagName("t")].map(x=>x.textContent).join("");
+      else if(v)val=v.textContent;
+      r[colIdx(c.getAttribute("r"))]=val;
+    }
+    rows.push(r);
+  }
+  const hdr=(rows[0]||[]).map(x=>String(x||"").trim().toUpperCase());
+  let ce=hdr.indexOf("ENTITY TYPE"),cn=hdr.indexOf("ONLY BUILDOTS NAME");
+  if(ce<0)ce=0;if(cn<0)cn=3;
+  const out={element:[],activity:[],system:[]};
+  for(const r of rows.slice(1)){
+    const ent=String(r[ce]||"").trim(),nm=r[cn];
+    if(nm==null||nm==="")continue;
+    if(ent==="Element Type")out.element.push(String(nm));
+    else if(ent==="Activity")out.activity.push(String(nm));
+    else if(ent==="Project System")out.system.push(String(nm).trim());
+  }
+  if(!out.element.length&&!out.activity.length)throw new Error("לא נמצאו Element Type / Activity בגיליון PROJECT DATA");
+  return out;
+}
+function namesFromJson(txt){
+  const d=JSON.parse(txt.replace(/^﻿/,""));
+  const arr=d.model_element_types||d;
+  if(!Array.isArray(arr))throw new Error("מבנה JSON לא מוכר");
+  return arr.map(x=>typeof x==="string"?x:x.name).filter(Boolean);
+}
+async function loadFile(f){
+  const low=f.name.toLowerCase();
+  if(low.endsWith(".xlsx")||low.endsWith(".zip")){
+    const z=zipIndex(await f.arrayBuffer());
+    if(z.idx["xl/workbook.xml"])return {label:f.name,data:await readXlsx(z)};
+    const hit=Object.keys(z.idx).find(n=>n.split("/").pop()==="ModelElementTypesDefinitions.json");
+    if(!hit)throw new Error("ב-ZIP אין ModelElementTypesDefinitions.json");
+    return {label:f.name,data:{element:namesFromJson(await zipRead(z,hit)),activity:[],system:[]}};
+  }
+  if(low.endsWith(".json"))return {label:f.name,data:{element:namesFromJson(await f.text()),activity:[],system:[]}};
+  const names=(await f.text()).split(/\r?\n/).map(l=>l.split(/[,\t;]/)[0].replace(/^"|"$/g,"").trim()).filter(Boolean);
+  return {label:f.name,data:{element:names,activity:[],system:[]}};
+}
+
+// ===================== UI =====================
+const $=id=>document.getElementById(id);
+const LABEL={ok:"תקין",warn:"חריג",bad:"לא תקין",ign:"מתעלמים",skip:"דולג"};
+const ENT={element:"Element",activity:"Activity"};
+let all=[],label="",statusF="all",entF="all",shown=100;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function toast(t){const e=$("toast");e.textContent=t;e.classList.add("show");setTimeout(()=>e.classList.remove("show"),1800)}
+
+function show(lbl,data){
+  const rows=runChecks(data);
+  all=[...rows.element,...rows.activity];label=lbl;statusF="all";entF="all";shown=100;$("q").value="";
+  const cnt=k=>all.reduce((a,r)=>(a[r.status]=(a[r.status]||0)+(!k||r.kind===k?1:0),a),{});
+  const tot=cnt(),nBad=tot.bad||0,nWarn=tot.warn||0,nOk=tot.ok||0,checked=nOk+nWarn+nBad;
+  const v=$("verdict");v.className="verdict "+(nBad?"bad":"good");
+  v.innerHTML=(nBad?`✖ לא הכול תקין – ${nBad} שמות לא תקינים`:`✔ כל השמות שנבדקו תקינים`)
+    +`<small>${esc(lbl)} · נבדקו ${checked} שמות · ${nOk} תקינים · ${nWarn} חריגים · ${nBad} לא תקינים`
+    +(data.system.length?` · Project System: ${data.system.length} UPN`:"")+`</small>`;
+  $("cards").innerHTML=["element","activity"].filter(k=>rows[k].length).map(k=>{
+    const c=rows[k].reduce((a,r)=>(a[r.status]=(a[r.status]||0)+1,a),{}),n=rows[k].length,p=x=>((c[x]||0)/n*100).toFixed(1);
+    return `<div class="ecard"><h3>${k==="element"?"Elements":"Activities"}<span>${n} total</span></h3>
+      <div class="bar"><i style="width:${p("ok")}%;background:#2e9d62"></i><i style="width:${p("warn")}%;background:#e0a400"></i><i style="width:${p("bad")}%;background:#d44b3c"></i><i style="width:${(100-(+p("ok")+ +p("warn")+ +p("bad"))).toFixed(1)}%;background:#b8bfcd"></i></div>
+      <div class="nums"><div><b>${c.ok||0}</b>תקין</div><div><b>${c.warn||0}</b>חריג</div><div><b>${c.bad||0}</b>לא תקין</div><div><b>${c.ign||0}</b>מתעלמים</div><div><b>${c.skip||0}</b>דולג</div></div></div>`;
+  }).join("");
+  $("results").style.display="block";render();
+  $("results").scrollIntoView({behavior:"smooth",block:"start"});
+}
+function render(){
+  const q=$("q").value.trim().toLowerCase();
+  const base=all.filter(r=>entF==="all"||r.kind===entF);
+  const cnt=s=>base.filter(r=>s==="all"?true:r.status===s).length;
+  const chips=[["all","הכול"],["bad","לא תקין"],["warn","חריג"],["ok","תקין"],["ign","מתעלמים"],["skip","דולג"]]
+    .map(([k,l])=>`<span class="chip ${statusF===k?"on":""}" data-s="${k}">${l}<b>${cnt(k)}</b></span>`).join("");
+  const ents=[["all","All"],["element","Element"],["activity","Activity"]]
+    .map(([k,l])=>`<span class="chip ${entF===k?"on":""}" data-e="${k}">${l}</span>`).join("");
+  $("filters").innerHTML=chips+'<span class="spacer"></span>'+ents;
+  const list=base.filter(r=>(statusF==="all"||r.status===statusF)&&(!q||(r.name+" "+r.msgs.join(" ")).toLowerCase().includes(q)));
+  if(!list.length){$("tableWrap").innerHTML='<div class="empty">אין שורות להצגה</div>';return}
+  const part=list.slice(0,shown);
+  $("tableWrap").innerHTML=`<table><thead><tr><th>#</th><th>Entity</th><th>תוצאה</th><th>שם</th><th>Phase</th><th>הערות</th><th>תיקון מוצע</th></tr></thead><tbody>`+
+    part.map(r=>`<tr class="${r.status}"><td>${r.line}</td><td><span class="badge b-ent">${ENT[r.kind]}</span></td>
+      <td><span class="badge b-${r.status}">${LABEL[r.status]}</span></td><td class="name">${esc(r.name)}</td>
+      <td>${r.phase&&r.phase!=="?"?`<span class="badge b-ph">Phase ${r.phase}</span>`:""}</td>
+      <td>${r.msgs.length?`<ul class="msgs">${r.msgs.map(m=>`<li>${esc(m)}</li>`).join("")}</ul>`:""}</td>
+      <td>${r.fix?`<div class="fix"><span class="mono">${esc(r.fix)}</span><button data-copy="${esc(r.fix)}">העתק</button></div>`:""}</td></tr>`).join("")+
+    `</tbody></table>`+(list.length>shown?`<div class="more"><button id="more">הצג עוד (${list.length-shown} נוספות)</button></div>`:"");
+}
+function csvText(rows){
+  const q=s=>`"${String(s).replace(/"/g,'""')}"`;
+  return "﻿"+[["Entity","Line","Status","Name","Phase","Notes","Suggested fix"].map(q).join(",")]
+    .concat(rows.map(r=>[ENT[r.kind],r.line,LABEL[r.status],r.name,r.phase?"Phase "+r.phase:"",r.msgs.join(" | "),r.fix].map(q).join(","))).join("\r\n");
+}
+
+// events
+document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{
+  document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x===t));
+  $("pane-file").hidden=t.dataset.tab!=="file";$("pane-paste").hidden=t.dataset.tab!=="paste";
+});
+async function handle(f){
+  if(!f)return;
+  try{const r=await loadFile(f);show(r.label,r.data)}catch(e){toast("שגיאה: "+e.message)}
+}
+const drop=$("drop");
+drop.onclick=()=>$("file").click();
+$("file").onchange=e=>{handle(e.target.files[0]);e.target.value=""};
+["dragenter","dragover"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add("over")}));
+["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove("over")}));
+drop.addEventListener("drop",e=>handle(e.dataTransfer.files[0]));
+window.addEventListener("dragover",e=>e.preventDefault());window.addEventListener("drop",e=>{e.preventDefault();if(e.target!==drop&&!drop.contains(e.target))handle(e.dataTransfer.files[0])});
+function runPaste(){
+  const names=$("input").value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  if(!names.length){$("results").style.display="none";return}
+  const kind=document.querySelector("input[name=kind]:checked").value;
+  show("Pasted list",{element:kind==="element"?names:[],activity:kind==="activity"?names:[],system:[]});
+}
+$("go").onclick=runPaste;
+$("input").addEventListener("keydown",e=>{if(e.ctrlKey&&e.key==="Enter")runPaste()});
+$("clear").onclick=()=>{$("input").value="";$("results").style.display="none"};
+$("sample").onclick=()=>{$("input").value=["Duct Small Bore - 132-MX-HHI","Duct Small Bore - 132-MX-HHI - Phase 1+2","Valve Small Bore - 153-FP-SHA - Phase 1+2","Pipe Large Bore - 153-FP-SHA - Phase 1+2","Damper -131-MX-APO - Phase 1+2","Pipe Large Bore - 15-FP-SHAA - Phase 3","Gasket","Door"].join("\n");runPaste()};
+$("filters").onclick=e=>{const c=e.target.closest(".chip");if(!c)return;if(c.dataset.s)statusF=c.dataset.s;if(c.dataset.e)entF=c.dataset.e;shown=100;render()};
+$("q").oninput=()=>{shown=100;render()};
+$("tableWrap").onclick=e=>{
+  const b=e.target.closest("[data-copy]");if(b){navigator.clipboard.writeText(b.dataset.copy);toast("הועתק");return}
+  if(e.target.id==="more"){shown+=200;render()}
+};
+$("copyFixed").onclick=()=>{
+  const out=all.filter(r=>r.status!=="ign"&&r.status!=="skip").map(r=>r.fix||r.name).join("\n");
+  navigator.clipboard.writeText(out);toast("הועתקו השמות (עם התיקונים המוצעים)");
+};
+$("csv").onclick=()=>{
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([csvText(all)],{type:"text/csv;charset=utf-8"}));
+  a.download="F62_check_"+label.replace(/\.[^.]+$/,"").replace(/[^\w.-]+/g,"_")+".csv";a.click();URL.revokeObjectURL(a.href);
+};
+</script>
+</body>
+</html>

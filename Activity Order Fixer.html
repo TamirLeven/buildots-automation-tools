@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Activity Order Fixer</title>
+<style>
+  :root{
+    --bg:#f4f5f7; --card:#fff; --ink:#1b1f2a; --muted:#6b7280; --line:#e5e7eb;
+    --accent:#4f46e5; --accent-d:#4338ca; --ok:#15803d; --okbg:#dcfce7; --warn:#b45309; --warnbg:#fef3c7;
+    --struct:#0f766e; --structbg:#ccfbf1; --first:#9333ea; --firstbg:#f3e8ff; --reg:#475569; --regbg:#e2e8f0;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Segoe UI",Arial,"Noto Sans Hebrew",sans-serif;line-height:1.5}
+  header{background:linear-gradient(135deg,#312e81,#4f46e5);color:#fff;padding:28px 20px 56px}
+  header .in{max-width:960px;margin:auto}
+  header h1{margin:0 0 6px;font-size:26px}
+  header p{margin:0;opacity:.85}
+  main{max-width:960px;margin:-34px auto 40px;padding:0 20px}
+  .card{background:var(--card);border-radius:14px;box-shadow:0 4px 18px rgba(20,20,60,.08);padding:22px;margin-bottom:18px}
+  #drop{border:2px dashed #c7c9f0;border-radius:12px;padding:38px 20px;text-align:center;cursor:pointer;transition:.15s;background:#fafaff}
+  #drop.over{border-color:var(--accent);background:#eef0ff}
+  #drop .big{font-size:42px;line-height:1}
+  #drop b{font-size:18px;display:block;margin:10px 0 4px}
+  #drop span{color:var(--muted);font-size:14px}
+  .btn{background:var(--accent);color:#fff;border:0;border-radius:9px;padding:11px 22px;font-size:15px;font-weight:600;cursor:pointer}
+  .btn:hover{background:var(--accent-d)}
+  .btn.sec{background:#fff;color:var(--ink);border:1px solid var(--line)}
+  .btn.sec:hover{background:#f3f4f6}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+  .spacer{flex:1}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+  .stat{background:#f8f9ff;border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+  .stat .n{font-size:26px;font-weight:700;color:var(--accent)}
+  .stat .l{font-size:13px;color:var(--muted)}
+  .msg{border-radius:10px;padding:11px 14px;margin:10px 0;font-size:14px}
+  .msg.ok{background:var(--okbg);color:var(--ok)}
+  .msg.warn{background:var(--warnbg);color:var(--warn)}
+  .msg.err{background:#fee2e2;color:#b91c1c}
+  .msg ul{margin:6px 0 0;padding-inline-start:20px}
+  h2{margin:0 0 12px;font-size:18px}
+  .rules{font-size:14px;color:#374151}
+  .rules ol{margin:6px 0 0;padding-inline-start:22px}
+  details.g{border:1px solid var(--line);border-radius:10px;margin-bottom:8px;overflow:hidden}
+  details.g summary{cursor:pointer;padding:10px 14px;display:flex;gap:10px;align-items:center;background:#fafafa;list-style:none}
+  details.g summary::-webkit-details-marker{display:none}
+  details.g summary::before{content:"◂";color:var(--muted);transition:.15s}
+  details.g[open] summary::before{transform:rotate(-90deg)}
+  .idx{color:var(--muted);font-size:13px;min-width:28px;direction:ltr}
+  .gname{font-weight:600;direction:ltr;unicode-bidi:embed}
+  .tag{font-size:11px;padding:2px 8px;border-radius:99px;font-weight:600}
+  .tag.struct{background:var(--structbg);color:var(--struct)}
+  .tag.first{background:var(--firstbg);color:var(--first)}
+  .tag.reg{background:var(--regbg);color:var(--reg)}
+  .tag.warn{background:var(--warnbg);color:var(--warn)}
+  .cnt{margin-inline-start:auto;color:var(--muted);font-size:13px}
+  table{width:100%;border-collapse:collapse;font-size:13px;direction:ltr}
+  td{padding:5px 14px;border-top:1px solid #f0f1f3}
+  td.t{width:190px}
+  .type{display:inline-block;font-size:11px;padding:1px 8px;border-radius:6px;background:#eef2ff;color:#3730a3}
+  .type.unk{background:var(--warnbg);color:var(--warn)}
+  .filter{padding:9px 12px;border:1px solid var(--line);border-radius:9px;font-size:14px;min-width:220px}
+  footer{text-align:center;color:var(--muted);font-size:12px;padding-bottom:30px}
+  .hidden{display:none}
+  .switch{display:flex;gap:10px;align-items:center;cursor:pointer;font-size:14px}
+  .switch input{width:18px;height:18px;accent-color:var(--accent)}
+  .tag.np{background:#e0e7ff;color:#3730a3}
+  #npCard label{display:block}
+  .chip.ig{background:#eef2ff;border:1px solid #c7d2fe;padding:2px 4px 2px 10px}
+  .chip.ig button{border:0;background:none;cursor:pointer;font-size:15px;color:#6b7280}
+  button.mini{font-size:11px;border:1px solid #fca5a5;background:#fff;color:#991b1b;border-radius:6px;padding:1px 8px;cursor:pointer;margin-inline-start:6px}
+  .stat.warn{background:var(--warnbg);border-color:#f5d78a}.stat.warn .n{color:var(--warn)}
+  .msg.info{background:#e0f2fe;color:#075985}
+  .chip{display:inline-block;background:#fff;border-radius:6px;padding:0 7px;margin:2px 2px;font-size:12px}
+  tr.flag td{background:#fff1d6;border-top:1px solid #f5d78a}
+  tr.flag td:first-child{border-inline-start:4px solid #f59e0b}
+  tr.flag.hard td{background:#fee2e2;border-top:1px solid #fca5a5}
+  tr.flag.hard td:first-child{border-inline-start-color:#dc2626}
+  .flagtbl tr.hard td{background:#fee2e2}
+  .mv{font-size:11px;background:#f59e0b;color:#fff;border-radius:6px;padding:1px 7px}
+  .scroll{max-height:320px;overflow:auto;border-radius:8px;margin-top:8px}
+  .msg.big{font-size:15px;border:1px solid #f5d78a}
+  .flagtbl.grp{font-size:14px;width:100%}
+  .flagtbl.grp td{direction:rtl;vertical-align:top}
+  .flagtbl.grp td.names{font-size:13px}
+  .flagtbl.grp td.names div{white-space:nowrap}
+  .msg.err2{background:#fee2e2;color:#991b1b}
+  .msg.minor{background:#f3f4f6;color:#374151;font-size:13px}
+  .msg.minor summary{cursor:pointer}
+  td.pos{width:150px;font-weight:600;white-space:nowrap}td.pos small{font-weight:400;color:var(--muted)}
+  .flagtbl{background:#fffaf0;border-radius:8px;direction:rtl;font-size:13px}
+  .flagtbl th{text-align:start;padding:5px 10px;color:#92400e;font-weight:600}
+  .flagtbl td{direction:ltr;text-align:start}
+</style>
+</head>
+<body>
+<header><div class="in">
+  <h1>Activity Order Fixer</h1>
+  <p>מסדר את הפעילויות בקובץ <code>ActivitiesDefinitions.json</code> לפי כללי הצוות. הכל רץ בדפדפן שלך – שום קובץ לא נשלח לשום מקום.</p>
+</div></header>
+
+<main>
+  <section class="card" id="uploadCard">
+    <div id="drop" tabindex="0">
+      <div class="big">📂</div>
+      <b>גררו לכאן את קובץ ה-ZIP של הקונפיגורציה (או ActivitiesDefinitions.json)</b>
+      <span>או לחצו כדי לבחור קובץ · הפלט יורד כקובץ ZIP מוכן להעלאה</span>
+      <input type="file" id="file" accept=".zip,.json,application/zip,application/json" class="hidden">
+    </div>
+    <div id="error" class="msg err hidden"></div>
+    <details class="rules" style="margin-top:14px">
+      <summary style="cursor:pointer;font-weight:600">איך הסדר נקבע? (כללים)</summary>
+      <ol>
+        <li>פעילויות מאותה קבוצה (<code>activity_group</code>) תמיד צמודות זו לזו.</li>
+        <li>בתוך קבוצה הסדר קבוע לפי סוג האלמנט: Pipework, Ductwork, Conduits, Cable Tray, Support, Plumbing Fixture, Lighting Fixture, Electrical Fixture, Fire Hose Cabinet, Fire Alarm Device, Electrical Equipment, Control Panel, Communication Device, Security Device, Mechanical Equipment.</li>
+        <li>קבוצות מיוחדות (סטרוקטורליות – השם אינו מתחיל במספר, כגון Structural Steel, Concrete Walls) תמיד ראשונות, בסדר מילוני.</li>
+        <li>שאר הקבוצות (<code>NNN - שם</code>) בסדר מילוני, כאשר קבוצה <b>153</b> ראשונה ביניהן (ניתן לכבות בהגדרה למעלה, כי זה משתנה בין פרויקטים).</li>
+        <li>אופציונלי: קבוצות <b>ללא התקדמות</b> (לפי שמות או קובץ JSON) מוצבות אחרונות, אחרי הקבוצות עם התקדמות, עם אותם כללים (153 ראשונה, ואז מילוני).</li>
+      </ol>
+      <p style="margin:8px 0 0;color:var(--muted)">סוג האלמנט נקרא מתחילת שם הפעילות (למשל <code>Pipework Fittings - 201</code> → Pipework). פעילות בקבוצה רגילה שהסוג שלה לא מזוהה <b>לא תזוז ממקומה</b> ותסומן באדום. פעילות מיוחדת ללא קבוצה אינה חריגה: היא נשארת צמודה לפעילות שקדמה לה, ללא סימון.</p>
+    </details>
+  </section>
+
+  <section class="card" id="settingsCard">
+    <label class="switch"><input type="checkbox" id="first153Chk" checked>
+      <span><b>קבוצה 153 תמיד ראשונה</b> בין הקבוצות הרגילות <span style="color:var(--muted)">(כבו אם בפרויקט הזה 153 צריכה להיות במקומה המילוני)</span></span></label>
+  </section>
+
+  <section class="card" id="ignoreCard">
+    <h2 style="font-size:16px;margin-bottom:4px">אלמנטים שלא ייחשבו חשודים</h2>
+    <p style="margin:0 0 10px;color:var(--muted);font-size:13px">אלמנט שסוגו לא ברשימת הסדר הקבוע (למשל Access Panel) מסומן כחשוד. הוסיפו כאן את שם האלמנט (החלק שלפני " - " בשם הפעילות) כדי שלא יסומן. הפעילות עדיין תישאר במקומה. הרשימה נשמרת בדפדפן שלכם.</p>
+    <form class="row" id="ignoreForm">
+      <input class="filter" id="ignoreInput" placeholder="למשל: Access Panel" dir="ltr" autocomplete="off">
+      <button class="btn sec" type="submit">הוספה</button>
+    </form>
+    <div id="ignoreChips" style="margin-top:10px"></div>
+  </section>
+
+  <section class="card" id="npCard">
+    <h2 style="font-size:16px;margin-bottom:4px">פעילויות ללא התקדמות (אופציונלי)</h2>
+    <p style="margin:0 0 10px;color:var(--muted);font-size:13px">קבוצות פעילויות ללא התקדמות יוצבו אחרונות: אחרי הקבוצות המיוחדות ואחרי הקבוצות עם התקדמות, עם אותם כללי סדר (153 ראשונה, ואז מילוני). אפשר לרשום שמות קבוצות, להעלות קובץ JSON שמכיל רק פעילויות ללא התקדמות, או את שניהם. כל פעילות בקובץ הזה חייבת להופיע גם בקובץ הראשי.</p>
+    <div class="row" style="align-items:flex-start">
+      <div style="flex:1;min-width:260px">
+        <label style="font-size:13px;font-weight:600">שמות קבוצות (אחת בכל שורה, או מופרדות בפסיק)</label>
+        <textarea id="npNames" class="filter" style="width:100%;height:90px;margin-top:4px" dir="ltr" placeholder="630 - LSS - AFA&#10;714 - SSS"></textarea>
+      </div>
+      <div style="flex:1;min-width:260px">
+        <label style="font-size:13px;font-weight:600">או קובץ JSON של פעילויות ללא התקדמות</label>
+        <div style="margin-top:4px"><button class="btn sec" type="button" id="npFileBtn">בחירת קובץ…</button>
+        <input type="file" id="npFile" accept=".json,application/json" class="hidden"></div>
+        <div id="npFileInfo" style="margin-top:8px"></div>
+      </div>
+    </div>
+    <div class="row" style="margin-top:10px"><button class="btn sec" type="button" id="npApply">החלה</button><button class="btn sec" type="button" id="npClear">ניקוי</button><span id="npStatus" style="font-size:13px;color:var(--muted)"></span></div>
+  </section>
+
+  <section id="result" class="hidden">
+    <div class="card">
+      <div class="row" style="margin-bottom:14px">
+        <h2 style="margin:0" id="fname"></h2>
+        <div class="spacer"></div>
+        <button class="btn sec" id="resetBtn">קובץ אחר</button>
+        <button class="btn sec" id="dlJsonBtn" title="JSON בלבד, ללא ZIP">JSON בלבד</button>
+        <button class="btn" id="dlBtn">⬇ הורדת ZIP מסודר</button>
+      </div>
+      <div class="stats" id="stats"></div>
+      <div id="notes"></div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="margin-bottom:12px">
+        <h2 style="margin:0">הסדר החדש</h2>
+        <div class="spacer"></div>
+        <input class="filter" id="q" placeholder="חיפוש קבוצה / פעילות…" dir="auto">
+        <button class="btn sec" id="onlyBtn">הצג רק מסומנות</button>
+        <button class="btn sec" id="expBtn">פתח הכל</button>
+      </div>
+      <div id="groups"></div>
+    </div>
+  </section>
+</main>
+<footer>Activity Order Fixer · הסדר משנה רק את מיקום הפעילויות במערך – שום שם או ערך אחר לא משתנה</footer>
+
+<script>
+/* ---------- rules ---------- */
+const TYPE_ORDER = ["Pipework","Ductwork","Conduits","Cable Tray","Support","Plumbing Fixture","Lighting Fixture",
+  "Electrical Fixture","Fire Hose Cabinet","Fire Alarm Device","Electrical Equipment","Control Panel",
+  "Communication Device","Security Device","Mechanical Equipment"];
+const UNKNOWN_RANK = 999;
+
+// name prefix (text before the first " - ") -> canonical element type
+const TYPE_PATTERNS = [
+  [/pip(e)?\s?work|^pipe\b/, "Pipework"],            // incl. Pipework Fitting(s), H&T/Low Pipework, Pipe Insulation, typos
+  [/^duct/, "Ductwork"],                             // incl. Ductwork Fitting
+  [/^conduit/, "Conduits"],
+  [/^cable\s?tray/, "Cable Tray"],
+  [/^(support|hanger)/, "Support"],
+  [/^plumbing/, "Plumbing Fixture"],
+  [/^lighting/, "Lighting Fixture"],
+  [/^(electrical fixture|junction box)/, "Electrical Fixture"],
+  [/^fire hose/, "Fire Hose Cabinet"],
+  [/^fire alarm/, "Fire Alarm Device"],
+  [/^electrical (equipment|panel)/, "Electrical Equipment"],
+  [/^control panel/, "Control Panel"],
+  [/^(communication|telecom)/, "Communication Device"],
+  [/^security/, "Security Device"],
+  [/^(mechanical equipment|fancoil)/, "Mechanical Equipment"],
+];
+function elementType(act){
+  const name = String(act.name || "");
+  const prefix = name.split(/\s*-\s+/)[0].trim().toLowerCase();
+  for (const [re, t] of TYPE_PATTERNS){
+    if (re.test(prefix)){
+      const plain = s => s.toLowerCase().replace(/s$/, "");
+      return [t, plain(prefix) !== plain(t)];   // assumed = mapped from a variant name (e.g. Pipework Fittings -> Pipework)
+    }
+  }
+  return [null, false];
+}
+/* user-maintained list of element names that must never be flagged as suspicious */
+const IGNORE_KEY = "activityOrderFixer.ignoredElements";
+const normEl = n => String(n).trim().toLowerCase().replace(/\s+/g, " ").replace(/s$/, "");
+const prefixOf = act => String(act.name || "").split(/\s*-\s+/)[0].trim();
+let ignored = [];            // display names, as typed
+try { ignored = JSON.parse(localStorage.getItem(IGNORE_KEY) || "[]").filter(x => typeof x === "string"); } catch(e) {}
+function saveIgnored(){ try { localStorage.setItem(IGNORE_KEY, JSON.stringify(ignored)); } catch(e) {} }
+const isIgnored = act => ignored.some(n => normEl(n) === normEl(prefixOf(act)));
+function typeRank(t){ const i = TYPE_ORDER.indexOf(t); return i < 0 ? UNKNOWN_RANK : i; }
+
+/* setting: should group 153 always come first among the regular groups? (differs between projects) */
+const FIRST153_KEY = "activityOrderFixer.first153";
+let first153 = true;
+try { first153 = localStorage.getItem(FIRST153_KEY) !== "0"; } catch(e) {}
+const NUMERIC_GROUP = /^\s*\d{3}(?!\d)/;   // 3-digit system number, with or without a name after it: '101 - CMAH', '266 HFW', '131'
+const NO_GROUP = "(ללא קבוצה)";
+function groupKind(g){
+  if (g === null) return "nogroup";
+  if (!NUMERIC_GROUP.test(g)) return "struct";
+  if (first153 && /^\s*153(?!\d)/.test(g)) return "first";
+  return "reg";
+}
+const KIND_RANK = {struct:0, nogroup:1, first:2, reg:3};
+const cmp = (a,b) => { a=a.toLowerCase(); b=b.toLowerCase(); return a<b?-1:a>b?1:0; };
+
+/* ---------- core ---------- */
+function normGroup(a){ const r=a.activity_group; return (r===undefined||r===null||String(r).trim()==="") ? null : String(r); }
+
+function reorder(acts, npSet){
+  npSet = npSet || new Set();
+  const items = acts.map((a,i) => { const [type,assumed] = elementType(a); return {a, i, type, assumed, g:normGroup(a), flag:null, attached:null}; });
+  const byGroup = new Map(), ungrouped = [];
+  items.forEach(it => {
+    if (it.g === null) { ungrouped.push(it); return; }
+    if (!byGroup.has(it.g)) byGroup.set(it.g, []);
+    byGroup.get(it.g).push(it);
+  });
+
+  const list = [...byGroup.entries()].map(([name, arr]) => {
+    // Activities of unknown type keep their slot; only the recognised ones are sorted into the remaining slots.
+    const known = arr.filter(x => x.type !== null).sort((x,y) => typeRank(x.type)-typeRank(y.type) || x.i-y.i);
+    let k = 0;
+    const kind = groupKind(name);
+    return {name, kind, noprog: npSet.has(name) && (kind==="reg"||kind==="first"), items: arr.map(x => x.type === null ? x : known[k++])};
+  });
+  // tiers: special -> ungrouped -> 153 -> regular -> (no-progress: 153 -> regular), same rules inside every tier
+  const tier = g => KIND_RANK[g.kind] + (g.noprog ? 2 : 0);
+  list.sort((x,y) => tier(x)-tier(y) || cmp(x.name, y.name));
+  list.forEach(g => { if (g.kind==="reg"||g.kind==="first") g.items.forEach(it => { if (it.type===null && !isIgnored(it.a)) it.flag="type"; }); });
+
+  // Activities without activity_group stay right after the activity that preceded them in the original file.
+  const front = [];
+  ungrouped.forEach(u => {
+    let j = u.i - 1; while (j >= 0 && items[j].g === null) j--;
+    if (j < 0) { front.push(u); return; }
+    u.attached = items[j].g;
+    list.find(g => g.name === u.attached).items.push(u);
+  });
+  if (front.length) list.unshift({name:null, kind:"nogroup", items:front});
+
+  const out = []; list.forEach(g => g.items.forEach(it => { it.newPos = out.length; out.push(it); }));
+  markMisplaced(list, out);
+  return {list, out};
+}
+
+// Longest non-decreasing subsequence: returns the set of indices (into `seq`) that can stay as they are.
+function keepSet(seq){
+  const tails = [], tailIdx = [], prev = new Array(seq.length).fill(-1);
+  for (let k = 0; k < seq.length; k++){
+    let lo = 0, hi = tails.length;
+    while (lo < hi){ const mid = (lo+hi)>>1; if (tails[mid] <= seq[k]) lo = mid+1; else hi = mid; }
+    tails[lo] = seq[k]; tailIdx[lo] = k; prev[k] = lo ? tailIdx[lo-1] : -1;
+  }
+  const keep = new Set();
+  for (let k = tails.length ? tailIdx[tails.length-1] : -1; k >= 0; k = prev[k]) keep.add(k);
+  return keep;
+}
+
+// Marks only the activities that CAUSED the reordering (the culprits), not the ones that merely shifted.
+//  1. group level: activities whose group sat in the wrong place in the original file
+//  2. inside a group: activities whose element type broke the required type order
+function markMisplaced(list, out){
+  const rank = new Map(); list.forEach((g, gi) => rank.set(g.name, gi));
+  const grouped = out.filter(it => it.g !== null).sort((x,y) => x.i - y.i);       // original file order
+  const keep1 = keepSet(grouped.map(it => rank.get(it.g)));
+  grouped.forEach((it, k) => { if (!keep1.has(k)) it.culprit = "group"; });
+
+  list.forEach(g => {
+    const own = g.items.filter(it => it.g !== null && it.type !== null).sort((x,y) => x.i - y.i);
+    const keep2 = keepSet(own.map(it => typeRank(it.type)));
+    own.forEach((it, k) => { if (!keep2.has(k) && !it.culprit) it.culprit = "inside"; });
+    g.items.forEach(it => { if (it.culprit && !it.flag) it.flag = it.culprit; });
+  });
+}
+
+/* ---------- activities WITHOUT progress (optional, placed last) ---------- */
+const npSources = {names: [], fileName: null, fileActs: null};
+
+function resolveNp(acts){
+  const res = {set:new Set(), errors:[], warns:[], applied:[]};
+  if (!npSources.names.length && !npSources.fileActs) return res;
+  const groupsMain = new Map(), countMain = new Map(), byName = new Map();
+  acts.forEach(a => {
+    byName.set(String(a.name), a);
+    const g = normGroup(a);
+    if (g !== null){ groupsMain.set(g.trim().toLowerCase(), g); countMain.set(g, (countMain.get(g)||0)+1); }
+  });
+  const want = new Set();
+
+  const unknownNames = [];
+  npSources.names.forEach(n => { const g = groupsMain.get(n.trim().toLowerCase()); if (g) want.add(g); else unknownNames.push(n); });
+  if (unknownNames.length) res.errors.push({text:"שמות קבוצות שאינם קיימים בקובץ הראשי:", list:unknownNames});
+
+  if (npSources.fileActs){
+    const missing = npSources.fileActs.filter(a => !byName.has(String(a.name))).map(a => String(a.name));
+    if (missing.length){
+      res.errors.push({text:`בקובץ "ללא התקדמות" יש ${missing.length} פעילויות שלא קיימות בקובץ הראשי (הקובץ הראשי חייב להכיל את כולן):`, list:missing});
+    } else {
+      const perGroup = new Map();
+      npSources.fileActs.forEach(a => {
+        const main = byName.get(String(a.name)), g = normGroup(main);
+        const gf = normGroup(a);
+        if (g === null) return;
+        if (gf !== null && gf !== g) res.warns.push(`"${a.name}": הקבוצה בקובץ ללא-התקדמות (${gf}) שונה מהקבוצה בקובץ הראשי (${g}) – נלקחה הקבוצה מהקובץ הראשי.`);
+        perGroup.set(g, (perGroup.get(g)||0) + 1);
+      });
+      perGroup.forEach((n, g) => {
+        if (n === countMain.get(g)) want.add(g);
+        else res.warns.push(`הקבוצה ${g}: רק ${n} מתוך ${countMain.get(g)} פעילויות שלה בקובץ ללא-התקדמות – לא הוזזה (קבוצה חייבת להישאר שלמה).`);
+      });
+    }
+  }
+  if (res.errors.length) return res;           // nothing is applied until the input is valid
+  want.forEach(g => {
+    if (groupKind(g) === "struct") res.warns.push(`הקבוצה ${g} היא קבוצה מיוחדת – נשארת בראש הסדר ולא עוברת לסוף.`);
+    else { res.set.add(g); res.applied.push(g); }
+  });
+  return res;
+}
+function runOrder(acts){
+  const np = resolveNp(acts);
+  const r = reorder(acts, np.set);
+  return {...r, np};
+}
+function parseActs(text){
+  let data;
+  try { data = JSON.parse(text.replace(/^\uFEFF/, "")); } catch(e){ return {error:"אינו JSON תקין: " + e.message}; }
+  const acts = Array.isArray(data) ? data : (data && Array.isArray(data.activities) ? data.activities : null);
+  if (!acts) return {error:"לא נמצא מערך activities בקובץ."};
+  if (!acts.every(a => a && typeof a === "object" && "name" in a)) return {error:"חלק מהפעילויות חסרות שדה name."};
+  return {acts};
+}
+
+/* ---------- UI ---------- */
+const $ = id => document.getElementById(id);
+let state = null, onlyFlagged = false;
+
+function showError(m){ const e=$("error"); e.textContent=m; e.classList.remove("hidden"); }
+function clearError(){ $("error").classList.add("hidden"); }
+
+function handleText(text, filename, zipCtx){
+  clearError();
+  let data;
+  try { data = JSON.parse(text.replace(/^\uFEFF/, "")); }
+  catch(e){ return showError("הקובץ אינו JSON תקין: " + e.message); }
+  let acts, wrapped;
+  if (Array.isArray(data)) { acts = data; wrapped = false; }
+  else if (data && Array.isArray(data.activities)) { acts = data.activities; wrapped = true; }
+  else return showError("לא נמצא מערך activities בקובץ. ודאו שזה הקובץ ActivitiesDefinitions.json.");
+  if (!acts.length) return showError("מערך הפעילויות ריק.");
+  if (!acts.every(a => a && typeof a === "object" && "name" in a))
+    return showError("חלק מהפעילויות חסרות שדה name – זה לא נראה כמו ActivitiesDefinitions.json.");
+
+  const {list, out, np} = runOrder(acts);
+  const moved = out.reduce((n, it, pos) => n + (it.i !== pos ? 1 : 0), 0);
+  onlyFlagged = false;
+  state = {data, wrapped, acts, list, out, moved, filename, np, zip: zipCtx || null};
+  render();
+  npUpdateUi();
+}
+
+const FLAG_TEXT = {group:"הקבוצה (או חלק ממנה) הייתה במקום לא נכון בקובץ", inside:"סוג האלמנט הופיע בסדר לא נכון בתוך הקבוצה", type:"סוג אלמנט לא מזוהה – נשארה במקומה בתוך הקבוצה", nogroup:"אין activity_group – הוצמדה אחרי הפעילות שקדמה לה"};
+
+function render(){
+  const {list, out, moved, acts, filename} = state;
+  $("uploadCard").classList.add("hidden");
+  $("result").classList.remove("hidden");
+  $("fname").textContent = filename;
+  $("onlyBtn").textContent = "הצג רק מסומנות";
+
+  const flagged = out.filter(it => it.flag);
+  state.flagged = flagged;
+  const cnt = {group:0, inside:0, type:0, nogroup:0};
+  flagged.forEach(it => cnt[it.flag]++);
+  const range = arr => { const mn = Math.min(...arr)+1, mx = Math.max(...arr)+1; return mn===mx ? `${mn}` : `${mn}–${mx}`; };
+  // groups that sat in the wrong place in the original file (the main story)
+  const badGroups = list.map((g, gi) => ({g, gi, bad: g.items.filter(it => it.flag==="group")}))
+                        .filter(x => x.bad.length)
+                        .sort((x,y) => Math.min(...x.bad.map(it=>it.i)) - Math.min(...y.bad.map(it=>it.i)));
+  const hard = flagged.filter(it => it.flag==="type");
+  const inside = flagged.filter(it => it.flag==="inside");
+  $("stats").innerHTML = [
+    [acts.length, "פעילויות", ""],
+    [list.length, "קבוצות פעילויות", ""],
+    [badGroups.length, "קבוצות שהיו במקום לא נכון", badGroups.length ? "warn" : ""],
+    [inside.length + hard.length, "פעילויות בודדות לבדיקה", ""],
+  ].map(([n,l,c]) => `<div class="stat ${c}"><div class="n">${n}</div><div class="l">${l}</div></div>`).join("");
+
+  const notes = [];
+  notes.push(moved
+    ? `<div class="msg ok">✔ הקובץ סודר. שום שם, תלות או ערך אחר לא שונה – רק מיקום הפעילויות במערך.</div>`
+    : `<div class="msg ok">הקובץ כבר מסודר לפי הכללים – אין שינוי בסדר.</div>`);
+
+  const np = state.np;
+  np.errors.forEach(e => notes.push(`<div class="msg err2"><b>✖ ${esc(e.text)}</b> <span style="font-size:12px">(הסדר "ללא התקדמות" לא הוחל)</span><ul>${e.list.slice(0,50).map(x=>`<li dir="ltr">${esc(x)}</li>`).join("")}${e.list.length>50?`<li>…ועוד ${e.list.length-50}</li>`:""}</ul></div>`));
+  if (np.warns.length) notes.push(`<div class="msg warn"><ul style="margin:0">${np.warns.map(w=>`<li>${esc(w)}</li>`).join("")}</ul></div>`);
+  if (np.applied.length) notes.push(`<div class="msg info">ℹ ${np.applied.length} קבוצות ללא התקדמות הוצבו אחרונות (אחרי הקבוצות עם התקדמות): ${np.applied.map(x=>`<span class="chip" dir="ltr">${esc(x)}</span>`).join(" ")}</div>`);
+
+  // 1. main: whole groups that were out of place
+  if (badGroups.length){
+    notes.push(`<div class="msg warn big"><b>⚠ ${badGroups.length} קבוצות פעילויות (${cnt.group} פעילויות) היו במקום לא נכון בקובץ המקורי</b>
+      <div class="scroll"><table class="flagtbl grp"><thead><tr><th>קבוצה</th><th>פעילויות שהוזזו</th><th>מקום בקובץ המקורי</th><th>מקום חדש</th></tr></thead><tbody>${
+        badGroups.map(({g,gi,bad}) => `<tr><td><b><bdi dir="ltr">${esc(g.name ?? "(ללא קבוצה)")}</bdi></b></td><td class="names">${bad.slice().sort((x,y)=>x.i-y.i).map(it => `<div dir="ltr">${esc(it.a.name)}</div>`).join("")}</td><td>${range(bad.map(it=>it.i))}</td><td>${range(bad.map(it=>it.newPos))}</td></tr>`).join("")
+      }</tbody></table></div></div>`);
+  } else {
+    notes.push(`<div class="msg ok">אף קבוצה שלמה לא הייתה במקום לא נכון.</div>`);
+  }
+
+  // 2. items the tool could not place – left untouched
+  if (hard.length){
+    notes.push(`<div class="msg err2"><b>⚠ ${hard.length} פעילויות לא זוהו ולכן לא הוזזו ממקומן:</b>
+      <ul>${hard.map(it => `<li dir="ltr">${esc(it.a.name)} — ${esc(it.g ?? "ללא קבוצה")} (מקום ${it.newPos+1}) <button type="button" class="mini" data-ign="${esc(prefixOf(it.a))}">אל תסמן "${esc(prefixOf(it.a))}"</button></li>`).join("")}</ul></div>`);
+  }
+
+  // 3. minor: single activities out of type order inside their group (collapsed)
+  if (inside.length){
+    notes.push(`<details class="msg minor"><summary>פעילויות בודדות שסוג האלמנט שלהן היה בסדר לא נכון בתוך הקבוצה (${inside.length}) – לפירוט</summary>
+      <div class="scroll"><table class="flagtbl"><thead><tr><th>#חדש</th><th>#מקורי</th><th>פעילות</th><th>קבוצה</th></tr></thead><tbody>${
+        inside.map(it => `<tr><td>${it.newPos+1}</td><td>${it.i+1}</td><td>${esc(it.a.name)}</td><td>${esc(it.g)}</td></tr>`).join("")
+      }</tbody></table></div></details>`);
+  }
+  if (flagged.length) notes.push(`<div class="row"><button class="btn sec" id="csvBtn">⬇ הורדת דוח מלא של כל המסומנות (CSV)</button></div>`);
+
+  const assumed = {};
+  out.forEach(it => { if (it.assumed && it.type){ const p = String(it.a.name).split(/\s*-\s+/)[0].trim(); const k = p + " → " + it.type; assumed[k] = (assumed[k]||0)+1; } });
+  const ak = Object.entries(assumed);
+  if (ak.length) notes.push(`<div class="msg info">ℹ סוגי אלמנט שזוהו בהנחה (שם שונה מהרשימה הרשמית): ${ak.map(([k,n]) => `<span dir="ltr" class="chip">${esc(k)} (${n})</span>`).join(" ")}</div>`);
+
+  $("notes").innerHTML = notes.join("");
+  const csv = $("csvBtn"); if (csv) csv.addEventListener("click", downloadCsv);
+  renderGroups("");
+}
+
+function renderGroups(filter){
+  const f = filter.trim().toLowerCase();
+  let html = "";
+  state.list.forEach((g, gi) => {
+    let items = g.items;
+    if (onlyFlagged) items = items.filter(it => it.flag);
+    if (f) items = items.filter(it => (g.name||"").toLowerCase().includes(f) || String(it.a.name).toLowerCase().includes(f));
+    if (!items.length) return;
+    const tag = {struct:["struct","מיוחדת"], first:["first","153 – ראשונה"], reg:["reg","רגילה"], nogroup:["struct","מיוחדת"]}[g.kind];
+    const nf = g.items.filter(it=>it.flag).length;
+    html += `<details class="g" ${(f||onlyFlagged)?"open":""}><summary><span class="idx">${gi+1}</span><span class="gname">${esc(g.name ?? "(ללא קבוצה)")}</span>
+      <span class="tag ${tag[0]}">${tag[1]}</span>${g.noprog?'<span class="tag np">ללא התקדמות</span>':''}${nf?`<span class="tag warn">⚠ ${nf} מסומנות</span>`:''}
+      <span class="cnt">${g.items.length} פעילויות</span></summary><table>${
+        items.map(it => {
+          const typeTxt = it.g===null ? "ללא קבוצה" : it.type ? it.type : (g.kind==="struct" ? "—" : "לא מזוהה");
+          const cls = it.flag==="type" ? "unk" : "";
+          const hard = it.flag==="type" ? " hard" : "";
+          return `<tr class="${it.flag?'flag':''}${hard}" title="${it.flag?esc(FLAG_TEXT[it.flag]):''}"><td class="pos">${it.newPos+1}${it.newPos!==it.i?` <small>(היה ${it.i+1})</small>`:` <small>(ללא שינוי)</small>`}</td>
+            <td class="t"><span class="type ${cls}">${it.flag?"⚠ ":""}${esc(typeTxt)}</span>${it.flag==="group"||it.flag==="inside"?` <span class="mv">${it.flag==="group"?"קבוצה במקום לא נכון":"סדר לא נכון"}</span>`:""}</td><td>${esc(it.a.name)}</td></tr>`;
+        }).join("")
+      }</table></details>`;
+  });
+  $("groups").innerHTML = html || `<div class="msg warn">לא נמצאו תוצאות.</div>`;
+}
+
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+
+/* ---------- minimal ZIP reader / writer (no libraries) ---------- */
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n=0;n<256;n++){ let c=n; for (let k=0;k<8;k++) c = c&1 ? 0xEDB88320^(c>>>1) : c>>>1; t[n]=c>>>0; } return t; })();
+function crc32(u8){ let c = 0xFFFFFFFF; for (let i=0;i<u8.length;i++) c = CRC_T[(c^u8[i])&255]^(c>>>8); return (c^0xFFFFFFFF)>>>0; }
+async function pipeBytes(u8, stream){
+  const w = stream.writable.getWriter(); w.write(u8); w.close();
+  return new Uint8Array(await new Response(stream.readable).arrayBuffer());
+}
+const inflateRaw  = u8 => pipeBytes(u8, new DecompressionStream("deflate-raw"));
+const deflateRaw  = u8 => pipeBytes(u8, new CompressionStream("deflate-raw"));
+
+function readZip(u8){
+  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  let e = u8.length - 22;
+  while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw new Error("לא נמצא מבנה ZIP תקין.");
+  const count = dv.getUint16(e+10, true), cdOff = dv.getUint32(e+16, true);
+  if (count === 0xFFFF || cdOff === 0xFFFFFFFF) throw new Error("קבצי ZIP64 אינם נתמכים.");
+  const entries = []; let p = cdOff;
+  for (let i=0;i<count;i++){
+    if (dv.getUint32(p, true) !== 0x02014b50) throw new Error("ה-ZIP פגום (רשומת תיקייה).");
+    const flags = dv.getUint16(p+8,true), method = dv.getUint16(p+10,true);
+    const csize = dv.getUint32(p+20,true), n = dv.getUint16(p+28,true), m = dv.getUint16(p+30,true), c = dv.getUint16(p+32,true);
+    const lh = dv.getUint32(p+42,true);
+    if (csize === 0xFFFFFFFF || lh === 0xFFFFFFFF) throw new Error("קבצי ZIP64 אינם נתמכים.");
+    const name = new TextDecoder().decode(u8.subarray(p+46, p+46+n));
+    const nl = dv.getUint16(lh+26,true), ml = dv.getUint16(lh+28,true);
+    const dataStart = lh+30+nl+ml;
+    let end = dataStart + csize;
+    if (flags & 8) end += (dv.getUint32(end,true) === 0x08074b50) ? 16 : 12;
+    entries.push({name, method, csize, cd: u8.subarray(p, p+46+n+m+c), local: u8.subarray(lh, end), data: u8.subarray(dataStart, dataStart+csize)});
+    p += 46+n+m+c;
+  }
+  return entries;
+}
+async function entryText(en){
+  const raw = en.method === 0 ? en.data : en.method === 8 ? await inflateRaw(en.data) : null;
+  if (!raw) throw new Error("שיטת דחיסה לא נתמכת ב-ZIP.");
+  return new TextDecoder("utf-8").decode(raw);
+}
+const u16 = v => [v&255, (v>>8)&255];
+const u32 = v => [v&255, (v>>8)&255, (v>>16)&255, (v>>>24)&255];
+function dosNow(){ const d = new Date(); return [((d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1))&0xFFFF, (((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate())&0xFFFF]; }
+
+// Builds a ZIP. `files` = [{name, bytes}] ; for a replaced entry of an existing zip pass {orig: entry, bytes}
+async function buildZip(items){
+  const parts = [], cds = []; let off = 0;
+  const push = u8 => { parts.push(u8); off += u8.length; };
+  for (const it of items){
+    if (!it.replace){                    // untouched entry: copy verbatim
+      const cd = it.orig.cd.slice(); new DataView(cd.buffer).setUint32(42, off, true);
+      push(it.orig.local); cds.push(cd); continue;
+    }
+    const nameB = new TextEncoder().encode(it.name);
+    const comp = await deflateRaw(it.bytes), crc = crc32(it.bytes);
+    let time, date;
+    if (it.orig){ const dv = new DataView(it.orig.cd.buffer, it.orig.cd.byteOffset); time = dv.getUint16(12,true); date = dv.getUint16(14,true); }
+    else [time, date] = dosNow();
+    const common = [...u16(20), ...u16(0x0800), ...u16(8), ...u16(time), ...u16(date), ...u32(crc), ...u32(comp.length), ...u32(it.bytes.length), ...u16(nameB.length), ...u16(0)];
+    const local = new Uint8Array([...u32(0x04034b50), ...common, ...nameB]);
+    const cd = new Uint8Array([...u32(0x02014b50), ...u16(20), ...common, ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off), ...nameB]);
+    push(local); push(comp); cds.push(cd);
+  }
+  const cdStart = off; cds.forEach(push);
+  const cdSize = off - cdStart;
+  push(new Uint8Array([...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(cds.length), ...u16(cds.length), ...u32(cdSize), ...u32(cdStart), ...u16(0)]));
+  return new Blob(parts, {type:"application/zip"});
+}
+
+function saveBlob(blob, name){
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
+}
+function orderedJsonText(){
+  const acts = state.out.map(it => it.a);
+  return JSON.stringify(state.wrapped ? {...state.data, activities: acts} : acts);
+}
+async function download(){
+  try {
+    const bytes = new TextEncoder().encode(orderedJsonText());
+    if (state.zip){
+      const items = state.zip.entries.map(en => en === state.zip.target ? {replace:true, name:en.name, bytes, orig:en} : {orig:en});
+      saveBlob(await buildZip(items), state.zip.zipName.replace(/\.zip$/i, "") + "_ordered.zip");
+    } else {
+      saveBlob(await buildZip([{replace:true, name:"ActivitiesDefinitions.json", bytes}]), state.filename.replace(/\.json$/i, "") + "_ordered.zip");
+    }
+  } catch(e){ alert("יצירת ה-ZIP נכשלה: " + e.message); }
+}
+function downloadJson(){
+  saveBlob(new Blob([orderedJsonText()], {type:"application/json"}), "ActivitiesDefinitions_ordered.json");
+}
+
+function downloadCsv(){
+  const q = v => '"' + String(v ?? "").replace(/"/g,'""') + '"';
+  const rows = [["new_position","original_position","activity","activity_group","reason"]].concat(
+    state.flagged.map(it => [it.newPos+1, it.i+1, it.a.name, it.g ?? "", FLAG_TEXT[it.flag]]));
+  const blob = new Blob(["\uFEFF" + rows.map(r => r.map(q).join(",")).join("\r\n")], {type:"text/csv;charset=utf-8"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = state.filename.replace(/\.json$/i, "") + "_flagged.csv";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
+}
+
+function renderIgnored(){
+  $("ignoreChips").innerHTML = ignored.length
+    ? ignored.map((n,i) => `<span class="chip ig" dir="ltr">${esc(n)} <button type="button" data-rm="${i}" title="הסרה">×</button></span>`).join(" ")
+    : `<span style="color:var(--muted);font-size:13px">הרשימה ריקה.</span>`;
+}
+function reprocess(){
+  renderIgnored();
+  if (!state) return;
+  const {list, out, np} = runOrder(state.acts);
+  state.list = list; state.out = out; state.np = np;
+  state.moved = out.reduce((n, it, pos) => n + (it.i !== pos ? 1 : 0), 0);
+  render();
+}
+function addIgnored(name){
+  name = String(name).trim();
+  if (!name || ignored.some(n => normEl(n) === normEl(name))) return;
+  ignored.push(name); saveIgnored(); reprocess();
+}
+$("ignoreForm").addEventListener("submit", e => { e.preventDefault(); addIgnored($("ignoreInput").value); $("ignoreInput").value = ""; });
+$("ignoreChips").addEventListener("click", e => {
+  const b = e.target.closest("[data-rm]"); if (!b) return;
+  ignored.splice(+b.dataset.rm, 1); saveIgnored(); reprocess();
+});
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-ign]"); if (b) addIgnored(b.dataset.ign);
+});
+renderIgnored();
+$("first153Chk").checked = first153;
+$("first153Chk").addEventListener("change", e => {
+  first153 = e.target.checked;
+  try { localStorage.setItem(FIRST153_KEY, first153 ? "1" : "0"); } catch(err) {}
+  reprocess();
+});
+
+function npUpdateUi(){
+  $("npFileInfo").innerHTML = npSources.fileName
+    ? `<span class="chip ig" dir="ltr">${esc(npSources.fileName)} (${npSources.fileActs.length} פעילויות) <button type="button" id="npFileRm" title="הסרה">×</button></span>` : "";
+  const f = $("npFileRm"); if (f) f.addEventListener("click", () => { npSources.fileName = null; npSources.fileActs = null; $("npFile").value=""; npApplyAll(); });
+  const st = $("npStatus");
+  if (!npSources.names.length && !npSources.fileActs) st.textContent = "";
+  else if (!state) st.textContent = "ייבדק מול הקובץ הראשי לאחר העלאתו.";
+  else if (state.np.errors.length) st.textContent = "יש שגיאות – ראו בסיכום.";
+  else st.textContent = `הוחל על ${state.np.applied.length} קבוצות.`;
+}
+function npApplyAll(){
+  npSources.names = $("npNames").value.split(/[\n\r,;]+/).map(x => x.trim()).filter(Boolean);
+  if (state) reprocess();
+  npUpdateUi();
+}
+$("npApply").addEventListener("click", npApplyAll);
+$("npClear").addEventListener("click", () => { $("npNames").value=""; npSources.fileName=null; npSources.fileActs=null; $("npFile").value=""; npApplyAll(); });
+$("npFileBtn").addEventListener("click", () => $("npFile").click());
+$("npFile").addEventListener("change", () => {
+  const f = $("npFile").files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    const res = parseActs(r.result);
+    if (res.error){ $("npFileInfo").innerHTML = `<div class="msg err" style="margin:0">${esc(f.name)}: ${esc(res.error)}</div>`; return; }
+    npSources.fileName = f.name; npSources.fileActs = res.acts; npApplyAll();
+  };
+  r.readAsText(f, "utf-8");
+});
+
+/* wiring */
+const drop = $("drop"), file = $("file");
+drop.addEventListener("click", () => file.click());
+drop.addEventListener("keydown", e => { if (e.key==="Enter"||e.key===" ") file.click(); });
+["dragenter","dragover"].forEach(ev => drop.addEventListener(ev, e => {e.preventDefault(); drop.classList.add("over");}));
+["dragleave","drop"].forEach(ev => drop.addEventListener(ev, e => {e.preventDefault(); drop.classList.remove("over");}));
+drop.addEventListener("drop", e => { if (e.dataTransfer.files[0]) readFile(e.dataTransfer.files[0]); });
+file.addEventListener("change", () => { if (file.files[0]) readFile(file.files[0]); });
+async function readFile(f){
+  try {
+    const u8 = new Uint8Array(await f.arrayBuffer());
+    if (/\.zip$/i.test(f.name) || (u8[0] === 0x50 && u8[1] === 0x4B)){
+      const entries = readZip(u8);
+      const hits = entries.filter(en => /(^|\/)ActivitiesDefinitions\.json$/i.test(en.name));
+      if (!hits.length) return showError("לא נמצא קובץ ActivitiesDefinitions.json בתוך ה-ZIP.");
+      if (hits.length > 1) return showError("נמצאו כמה קבצי ActivitiesDefinitions.json בתוך ה-ZIP: " + hits.map(h=>h.name).join(", "));
+      const text = await entryText(hits[0]);
+      return handleText(text, f.name, {entries, target: hits[0], zipName: f.name});
+    }
+    handleText(new TextDecoder("utf-8").decode(u8), f.name, null);
+  } catch(e){ showError("לא הצלחתי לקרוא את הקובץ: " + e.message); }
+}
+$("dlBtn").addEventListener("click", download);
+$("dlJsonBtn").addEventListener("click", downloadJson);
+$("resetBtn").addEventListener("click", () => {
+  state = null; file.value = "";
+  $("result").classList.add("hidden"); $("uploadCard").classList.remove("hidden");
+});
+$("q").addEventListener("input", e => renderGroups(e.target.value));
+$("onlyBtn").addEventListener("click", () => {
+  onlyFlagged = !onlyFlagged;
+  $("onlyBtn").textContent = onlyFlagged ? "הצג הכל" : "הצג רק מסומנות";
+  renderGroups($("q").value);
+});
+let expanded = false;
+$("expBtn").addEventListener("click", () => {
+  expanded = !expanded;
+  document.querySelectorAll("details.g").forEach(d => d.open = expanded);
+  $("expBtn").textContent = expanded ? "סגור הכל" : "פתח הכל";
+});
+window.addEventListener("dragover", e => e.preventDefault());
+window.addEventListener("drop", e => e.preventDefault());
+</script>
+</body>
+</html>
